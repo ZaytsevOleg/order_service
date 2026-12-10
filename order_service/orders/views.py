@@ -184,6 +184,7 @@ def order_detail(request, order_id):
             "delivery_address",
             "transport_company",
             "user",
+            "sync_task",
         )
         .prefetch_related(
             "items__product",
@@ -193,12 +194,40 @@ def order_detail(request, order_id):
         contract__brand=request.brand.brand_id,
     )
 
+    sync_task = (
+        OrderSyncTask.objects
+        .filter(order_id=order.pk)
+        .first()
+    )
+
+    sync_status = None
+    sync_active = False
+
+    if sync_task is not None:
+        sync_status = sync_task.status
+
+        if sync_status in (
+            OrderSyncTask.STATUS_PENDING,
+            OrderSyncTask.STATUS_PROCESSING,
+        ):
+            sync_active = True
+
+        elif (
+            sync_status == OrderSyncTask.STATUS_FAILED
+            and sync_task.next_retry_at is not None
+        ):
+            sync_status = "retrying"
+            sync_active = True
+
+
     return render(
         request,
         "orders/order_detail.html",
         {
             "order": order,
             "products": order.items.all(),
+            "sync_status": sync_status,
+            "sync_active": sync_active,
             "status_icon": STATUS_ICONS.get(
                 order.status,
                 "bi-question-circle",
@@ -206,6 +235,74 @@ def order_detail(request, order_id):
         },
     )
 
+
+@login_required
+@require_GET
+def order_sync_status(request, order_id):
+
+    allowed_legal_entities = (
+        UserLegalEntityAccess.objects
+        .filter(
+            user=request.user,
+            is_active=True,
+        )
+        .values_list(
+            "legal_entity_id",
+            flat=True,
+        )
+    )
+
+    order = get_object_or_404(
+        Order.objects.all(),
+        pk=order_id,
+        customer_id__in=allowed_legal_entities,
+        contract__brand=request.brand.brand_id,
+    )
+
+    sync_task = (
+        OrderSyncTask.objects
+        .filter(order_id=order.pk)
+        .first()
+    )
+
+    sync_status = None
+    sync_active = False
+
+    if sync_task is not None:
+
+        sync_status = sync_task.status
+
+        if sync_status in (
+            OrderSyncTask.STATUS_PENDING,
+            OrderSyncTask.STATUS_PROCESSING,
+        ):
+            sync_active = True
+
+        elif (
+            sync_status == OrderSyncTask.STATUS_FAILED
+            and sync_task.next_retry_at is not None
+        ):
+            sync_status = "retrying"
+            sync_active = True
+
+    response = JsonResponse(
+        {
+            "order_id": str(order.pk),
+            "number": order.number,
+            "status": order.status,
+            "status_name": order.get_status_display(),
+            "status_icon": STATUS_ICONS.get(
+                order.status,
+                "bi-question-circle",
+            ),
+            "sync_status": sync_status,
+            "sync_active": sync_active,
+        }
+    )
+
+    response["Cache-Control"] = "no-store"
+
+    return response
 
 @login_required
 def order_create(request):

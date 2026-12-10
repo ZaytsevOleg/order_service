@@ -18,7 +18,7 @@
     </div>
 
     <div class="order-title-row">
-        <h1>
+        <h1 id="order-title">
             {% if order.number %}
                 Заказ № {{ order.number }}
             {% else %}
@@ -27,12 +27,13 @@
         </h1>
         <div class="order-status-block order-detail-status">
 
-        <div class="order-status-title">
+        <div class="order-status-title" id="order-status-title">
             <i class="bi {{ status_icon }}"></i>
             <span>{{ order.get_status_display }}</span>
         </div>
 
-        <div class="order-status-progress status-step-{{ order.status }}">
+        <div class="order-status-progress status-step-{{ order.status }}"
+            id="order-status-progress">
                 <span></span>
                 <span></span>
                 <span></span>
@@ -42,6 +43,60 @@
 
         </div>
     </div>
+
+    {% if sync_status %}
+    <div class="order-sync-card order-sync-{{ sync_status }}"
+        id="order-sync-card"
+        data-status="{{ sync_status }}"
+        data-url="{% url 'order_sync_status' order.pk %}"
+        data-active="{{ sync_active|yesno:'true,false' }}"
+        role="status">
+
+        {% if sync_status == "pending" %}
+
+            <i class="bi bi-hourglass-split"></i>
+            <div>
+                <strong>Заказ принят в обработку</strong>
+                <span>Ожидается оформление заказа.</span>
+            </div>
+
+        {% elif sync_status == "processing" %}
+
+            <div class="spinner-border spinner-border-sm"
+                aria-hidden="true"></div>
+            <div>
+                <strong>Выполняется оформление заказа</strong>
+                <span>Статус обновится автоматически.</span>
+            </div>
+
+        {% elif sync_status == "success" %}
+
+            <i class="bi bi-check-circle-fill"></i>
+            <div>
+                <strong>Заказ успешно обработан</strong>
+                <span>Заказ передан в учётную систему.</span>
+            </div>
+
+        {% elif sync_status == "retrying" %}
+
+            <i class="bi bi-arrow-repeat"></i>
+            <div>
+                <strong>Обработка заказа задерживается</strong>
+                <span>Ожидается повторная попытка оформления.</span>
+            </div>
+
+        {% elif sync_status == "failed" %}
+
+            <i class="bi bi-exclamation-circle-fill"></i>
+            <div>
+                <strong>Не удалось завершить оформление</strong>
+                <span>Пожалуйста, обратитесь к менеджеру.</span>
+            </div>
+
+        {% endif %}
+
+    </div>
+    {% endif %}
 
     <div class="order-info-card">
         <div class="order-info-item">
@@ -236,6 +291,82 @@
 
 </div>
 
+<style>
+    .order-sync-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 20px;
+        margin-bottom: 20px;
+        border: 1px solid;
+        border-radius: 10px;
+    }
+
+    .order-sync-card > i {
+        font-size: 24px;
+        flex-shrink: 0;
+    }
+
+    .order-sync-card strong {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .order-sync-card span {
+        display: block;
+        font-size: 13px;
+        margin-top: 4px;
+        opacity: 0.85;
+    }
+
+    .order-sync-pending,
+    .order-sync-processing {
+        background: #f0f6ff;
+        border-color: #c9dcf5;
+        color: #285b96;
+    }
+
+    .order-sync-success {
+        background: #f0f9f3;
+        border-color: #c7e6d0;
+        color: #287443;
+    }
+
+    .order-sync-retrying {
+        background: #fff8e8;
+        border-color: #f0dca6;
+        color: #946b16;
+    }
+
+    .order-sync-failed {
+        background: #fff2f2;
+        border-color: #efc5c5;
+        color: #b33a3a;
+    }
+
+    .order-sync-spin {
+        display: inline-block;
+        animation: order-sync-rotation 1.5s linear infinite;
+    }
+
+    @keyframes order-sync-rotation {
+        from {
+            transform: rotate(0deg);
+        }
+
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .order-sync-spin {
+            animation: none;
+        }
+    }
+</style>
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".total-amount").forEach(cell => {
@@ -247,6 +378,170 @@ document.addEventListener("DOMContentLoaded", function () {
             }).format(value) + " руб";
         }
     });
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const syncCard = document.getElementById("order-sync-card");
+
+    if (!syncCard || syncCard.dataset.active !== "true") {
+        return;
+    }
+
+    const statusUrl = syncCard.dataset.url;
+
+    const syncStates = {
+        pending: {
+            icon: "bi-hourglass-split",
+            title: "Заказ принят в обработку",
+            message: "Ожидается оформление заказа."
+        },
+
+        processing: {
+            icon: "bi-arrow-repeat",
+            title: "Выполняется оформление заказа",
+            message: "Статус обновится автоматически."
+        },
+
+        success: {
+            icon: "bi-check-circle-fill",
+            title: "Заказ успешно обработан",
+            message: "Заказ передан в учётную систему."
+        },
+
+        retrying: {
+            icon: "bi-arrow-repeat",
+            title: "Обработка заказа задерживается",
+            message: "Ожидается повторная попытка оформления."
+        },
+
+        failed: {
+            icon: "bi-exclamation-circle-fill",
+            title: "Не удалось завершить оформление",
+            message: "Пожалуйста, обратитесь к менеджеру."
+        }
+    };
+
+    function updateSyncCard(status) {
+
+        const state = syncStates[status];
+
+        if (!state) {
+            return;
+        }
+
+        if (syncCard.dataset.status === status) {
+            return;
+        }
+
+        syncCard.dataset.status = status;
+
+        syncCard.className =
+            "order-sync-card order-sync-" + status;
+
+        const icon = document.createElement("i");
+
+        icon.className = "bi " + state.icon;
+
+        if (status === "processing") {
+            icon.classList.add("order-sync-spin");
+        }
+
+        const content = document.createElement("div");
+
+        const title = document.createElement("strong");
+        title.textContent = state.title;
+
+        const message = document.createElement("span");
+        message.textContent = state.message;
+
+        content.append(title, message);
+
+        syncCard.replaceChildren(icon, content);
+    }
+
+    function updateOrderStatus(data) {
+
+        const statusTitle =
+            document.getElementById("order-status-title");
+
+        const progress =
+            document.getElementById("order-status-progress");
+
+        const orderTitle =
+            document.getElementById("order-title");
+
+        if (statusTitle) {
+
+            const icon = statusTitle.querySelector("i");
+            const text = statusTitle.querySelector("span");
+
+            if (icon) {
+                icon.className = "bi " + data.status_icon;
+            }
+
+            if (text) {
+                text.textContent = data.status_name;
+            }
+        }
+
+        if (progress) {
+            progress.className =
+                "order-status-progress status-step-" + data.status;
+        }
+
+        if (orderTitle && data.number) {
+            orderTitle.textContent = "Заказ № " + data.number;
+        }
+    }
+
+    async function checkSyncStatus() {
+
+        try {
+
+            const response = await fetch(statusUrl, {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Accept": "application/json"
+                }
+            });
+
+            if (
+                response.redirected ||
+                [401, 403, 404].includes(response.status)
+            ) {
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+
+            const data = await response.json();
+
+            updateOrderStatus(data);
+            updateSyncCard(data.sync_status);
+
+            if (data.sync_active) {
+                setTimeout(checkSyncStatus, 5000);
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "Не удалось обновить статус заказа:",
+                error
+            );
+
+            setTimeout(checkSyncStatus, 10000);
+        }
+    }
+
+    setTimeout(checkSyncStatus, 5000);
+
 });
 </script>
 {% endblock %}
