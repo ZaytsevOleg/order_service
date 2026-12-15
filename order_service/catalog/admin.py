@@ -208,6 +208,7 @@ class LegalEntityAdmin(admin.ModelAdmin):
         "name",
         "client_type",
         "onec_shipping_mode",
+        "calculate_advertising_support",
         "inn",
         "kpp",
         "contracts_count",
@@ -219,6 +220,7 @@ class LegalEntityAdmin(admin.ModelAdmin):
     list_filter = (
         "client_type",
         "onec_shipping_mode",
+        "calculate_advertising_support",
         "is_active",
     )
 

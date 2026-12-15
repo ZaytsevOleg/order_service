@@ -53,14 +53,13 @@ class AdvertisingSupportRule(models.Model):
 
     # Условия расчёта
 
-    source_category = models.CharField(
-        max_length=500,
+    source_categories = models.JSONField(
+        default=list,
         blank=True,
-        default="",
-        verbose_name="Исходная категория",
+        verbose_name="Категории для расчёта",
         help_text=(
-            "Если не заполнена, учитываются все "
-            "основные товары заказа, кроме подарков."
+            "Категории основных товаров, "
+            "участвующих в расчёте рекламной поддержки."
         ),
     )
 
