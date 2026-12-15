@@ -73,6 +73,17 @@ class AdvertisingSupportRule(models.Model):
         verbose_name="Коэффициент количества",
     )
 
+    allowed_quantities = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Допустимые количества",
+        help_text=(
+            "Допустимое количество единиц одного "
+            "наименования. Например: [2, 4, 6, 12]. "
+            "Пустой список — ограничение отсутствует."
+        ),
+    )
+
     amount_percent = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -91,6 +102,16 @@ class AdvertisingSupportRule(models.Model):
         help_text=(
             "Для пробников — 2, для пакетов — 1. "
             "Применяется к каждому наименованию."
+        ),
+    )
+
+    allowed_quantities = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Допустимые количества",
+        help_text=(
+            "Допустимое количество одного наименования. "
+            "Например: [2, 4, 6, 12]."
         ),
     )
 
@@ -148,6 +169,44 @@ class AdvertisingSupportRule(models.Model):
 
     def clean(self):
         super().clean()
+
+        quantities = self.allowed_quantities
+
+        if not isinstance(quantities, list):
+            errors["allowed_quantities"] = (
+                "Необходимо указать список количеств."
+            )
+
+        elif any(
+            type(q) is not int or q <= 0
+            for q in quantities
+        ):
+            errors["allowed_quantities"] = (
+                "Допускаются только положительные "
+                "целые числа."
+            )
+
+        elif len(quantities) != len(set(quantities)):
+            errors["allowed_quantities"] = (
+                "Количество не должно повторяться."
+            )
+
+        elif self.quantity_multiple and any(
+            q % self.quantity_multiple != 0
+            for q in quantities
+        ):
+            errors["allowed_quantities"] = (
+                "Все значения должны соответствовать "
+                "установленной кратности."
+            )
+
+        elif (
+            self.support_type == self.SUPPORT_SAMPLES
+            and not quantities
+        ):
+            errors["allowed_quantities"] = (
+                "Укажите допустимые количества пробников."
+            )        
 
         errors = {}
 
