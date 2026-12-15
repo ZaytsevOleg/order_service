@@ -77,7 +77,8 @@ INSTALLED_APPS = [
     'orders',
     'catalog',
     'sales',
-    'mssql'
+    'mssql',
+    "advertising_support.apps.AdvertisingSupportConfig",
 ]
 
 MIDDLEWARE = [

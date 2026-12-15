@@ -133,6 +133,15 @@ class LegalEntity(models.Model):
         ),
     )
 
+    calculate_advertising_support = models.BooleanField(
+        default=True,
+        verbose_name="Рассчитывать рекламную поддержку",
+        help_text=(
+            "Автоматически добавлять пробники и пакеты "
+            "при оформлении заказа в 1С."
+        ),
+    )
+
     inn = models.CharField(
         max_length=20,
         blank=True,
