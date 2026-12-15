@@ -13,6 +13,16 @@ from .models import (
 
 class AdvertisingSupportRuleAdminForm(forms.ModelForm):
 
+    source_categories = forms.MultipleChoiceField(
+        label="Категории для расчёта",
+        required=True,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=(
+            "Категории основных товаров, участвующих "
+            "в расчёте рекламной поддержки."
+        ),
+    )
+
     target_category = forms.ChoiceField(
         label="Категория рекламной продукции",
         required=False,
@@ -40,16 +50,18 @@ class AdvertisingSupportRuleAdminForm(forms.ModelForm):
             .distinct()
         )
 
-        self.fields["source_categories"].choices = [
+        category_choices = [
             (category, category)
             for category in categories
         ]
 
+        self.fields["source_categories"].choices = (
+            category_choices
+        )
+
         self.fields["target_category"].choices = [
             ("", "---------"),
-        ] + [
-            (category, category) for category in categories
-        ]
+        ] + category_choices
 
 @admin.register(AdvertisingSupportRule)
 class AdvertisingSupportRuleAdmin(admin.ModelAdmin):
