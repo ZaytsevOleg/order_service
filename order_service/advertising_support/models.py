@@ -73,17 +73,6 @@ class AdvertisingSupportRule(models.Model):
         verbose_name="Коэффициент количества",
     )
 
-    allowed_quantities = models.JSONField(
-        default=list,
-        blank=True,
-        verbose_name="Допустимые количества",
-        help_text=(
-            "Допустимое количество единиц одного "
-            "наименования. Например: [2, 4, 6, 12]. "
-            "Пустой список — ограничение отсутствует."
-        ),
-    )
-
     amount_percent = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -170,6 +159,8 @@ class AdvertisingSupportRule(models.Model):
     def clean(self):
         super().clean()
 
+        errors = {}
+        
         quantities = self.allowed_quantities
 
         if not isinstance(quantities, list):
@@ -208,7 +199,6 @@ class AdvertisingSupportRule(models.Model):
                 "Укажите допустимые количества пробников."
             )        
 
-        errors = {}
 
         if self.target_product_id and self.target_category:
             errors["target_category"] = (
