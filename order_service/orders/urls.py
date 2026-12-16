@@ -17,6 +17,12 @@ urlpatterns = [
     ),
 
     path(
+        "<uuid:order_id>/",
+        views.order_detail,
+        name="order_detail",
+    ),
+
+    path(
         "api/order/<uuid:order_id>/sync-status/",
         views.order_sync_status,
         name="order_sync_status",
