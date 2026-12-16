@@ -1,7 +1,7 @@
 services:
 
   web:
-    image: local/order-service-web:1.0.2
+    image: local/order-service-web:1.0.3
     container_name: order_service_web
 
     restart: unless-stopped
