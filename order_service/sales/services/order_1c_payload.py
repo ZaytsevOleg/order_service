@@ -47,72 +47,8 @@ def money(value):
     return float(cents(decimal_value(value, "Сумма")))
 
 
-def build_order_payload(order):
-    """Предварительный OData payload. Никаких запросов в 1С не выполняет."""
-    if not order.customer_id:
-        raise OrderPayloadError("Не выбран контрагент")
-    if not order.contract_id:
-        raise OrderPayloadError("Не выбран договор")
-    if not order.shipping_date:
-        raise OrderPayloadError("Не указана дата отгрузки")
-
-    customer = order.customer
-    contract = order.contract
-    if contract.legal_entity_id != order.customer_id:
-        raise OrderPayloadError("Договор не соответствует контрагенту")
-    if not contract.manager_id:
-        raise OrderPayloadError("В договоре не указан менеджер")
-    if not contract.agreement_id:
-        raise OrderPayloadError("В договоре не указано соглашение")
-    if not order.warehouse_id:
-        raise OrderPayloadError("В заказе не указан склад отгрузки")
-
-    if order.onec_shipping_mode == "reserve":
-        onec_status = "КОбеспечению"
-        supply_variant = "СоСклада"
-
-    elif order.onec_shipping_mode == "full_shipment":
-        onec_status = "КОтгрузке"
-        supply_variant = "Отгрузить"
-
-    else:
-        raise OrderPayloadError(
-            f"Неизвестный режим отправки в 1С: {order.onec_shipping_mode}"
-        )
-
-    warehouse_guid = guid(
-        order.warehouse.warehouse_id,
-        "Склад отгрузки",
-    )
-
-    agreement = contract.agreement
-
-    vat_setting = (
-        OrganizationVatSetting.objects.filter(
-            organization_id=contract.organization_id,
-            valid_from__lte=timezone.localdate(),
-        )
-        .order_by("-valid_from")
-        .first()
-    )
-
-    if vat_setting is None:
-        raise OrderPayloadError(
-            "Не найдена настройка НДС для организации договора"
-        )
-
-    vat_rate = decimal_value(vat_setting.vat_rate, "Ставка НДС")
-    vat_rate_id = guid(vat_setting.vat_rate_id, "GUID ставки НДС")
-
-    if vat_rate not in (Decimal("5"), Decimal("7")):
-        raise OrderPayloadError(
-            f"Неподдерживаемая ставка НДС: {vat_rate}"
-        )
-
-    if not agreement.price_includes_vat:
-        raise OrderPayloadError(
-            "Расчёт НДС сверх цены пока не реализован"
-        )
+def prepare_order_rows(order):
+    """Подготовка строк заказа и компенсация промоподарков."""
 
     items = list(
         OrderItem.objects.filter(order=order)
@@ -122,12 +58,10 @@ def build_order_payload(order):
     if not items:
         raise OrderPayloadError("В заказе нет товаров")
 
-    shipping_date = order.shipping_date.isoformat() + "T00:00:00"
     rows = []
     paid_by_promo = defaultdict(list)
     gift_compensation = defaultdict(lambda: Decimal("0.00"))
     django_total = Decimal("0.00")
-    document_date = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M:%S")
 
     for index, item in enumerate(items, start=1):
         if not item.product_id:
@@ -223,6 +157,81 @@ def build_order_payload(order):
                 f"Недостаточная стоимость платных товаров промо {promo_id} "
                 f"для компенсации подарков ({compensation} руб.)"
             )
+
+    return rows, django_total
+
+
+def build_order_payload(order):
+    """Предварительный OData payload. Никаких запросов в 1С не выполняет."""
+    if not order.customer_id:
+        raise OrderPayloadError("Не выбран контрагент")
+    if not order.contract_id:
+        raise OrderPayloadError("Не выбран договор")
+    if not order.shipping_date:
+        raise OrderPayloadError("Не указана дата отгрузки")
+
+    customer = order.customer
+    contract = order.contract
+    if contract.legal_entity_id != order.customer_id:
+        raise OrderPayloadError("Договор не соответствует контрагенту")
+    if not contract.manager_id:
+        raise OrderPayloadError("В договоре не указан менеджер")
+    if not contract.agreement_id:
+        raise OrderPayloadError("В договоре не указано соглашение")
+    if not order.warehouse_id:
+        raise OrderPayloadError("В заказе не указан склад отгрузки")
+
+    if order.onec_shipping_mode == "reserve":
+        onec_status = "КОбеспечению"
+        supply_variant = "СоСклада"
+
+    elif order.onec_shipping_mode == "full_shipment":
+        onec_status = "КОтгрузке"
+        supply_variant = "Отгрузить"
+
+    else:
+        raise OrderPayloadError(
+            f"Неизвестный режим отправки в 1С: {order.onec_shipping_mode}"
+        )
+
+    warehouse_guid = guid(
+        order.warehouse.warehouse_id,
+        "Склад отгрузки",
+    )
+
+    agreement = contract.agreement
+
+    vat_setting = (
+        OrganizationVatSetting.objects.filter(
+            organization_id=contract.organization_id,
+            valid_from__lte=timezone.localdate(),
+        )
+        .order_by("-valid_from")
+        .first()
+    )
+
+    if vat_setting is None:
+        raise OrderPayloadError(
+            "Не найдена настройка НДС для организации договора"
+        )
+
+    vat_rate = decimal_value(vat_setting.vat_rate, "Ставка НДС")
+    vat_rate_id = guid(vat_setting.vat_rate_id, "GUID ставки НДС")
+
+    if vat_rate not in (Decimal("5"), Decimal("7")):
+        raise OrderPayloadError(
+            f"Неподдерживаемая ставка НДС: {vat_rate}"
+        )
+
+    if not agreement.price_includes_vat:
+        raise OrderPayloadError(
+            "Расчёт НДС сверх цены пока не реализован"
+        )
+
+    shipping_date = order.shipping_date.isoformat() + "T00:00:00"
+    document_date = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M:%S")
+
+    rows, django_total = prepare_order_rows(order)
 
     products = []
     exported_total = Decimal("0.00")

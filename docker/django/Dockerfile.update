@@ -1,0 +1,11 @@
+FROM local/order-service-web:1.0.1
+
+WORKDIR /app
+
+COPY requirements-prod.txt /app/requirements-prod.txt
+
+RUN pip install --no-cache-dir -r /app/requirements-prod.txt
+
+COPY . /app/
+
+RUN chmod +x /app/docker/django/entrypoint.sh
