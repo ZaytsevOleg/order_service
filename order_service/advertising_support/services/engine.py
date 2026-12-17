@@ -3,9 +3,12 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
+from django.db import transaction
 
 from advertising_support.models import (
     AdvertisingSupportRule,
+    AdvertisingSupportCalculation,
+    AdvertisingSupportItem,
 )
 
 from advertising_support.services.availability import (
@@ -496,3 +499,309 @@ class AdvertisingSupportEngine:
             )
 
         return result
+
+    @staticmethod
+    @transaction.atomic
+    def calculate_once(
+        order: Order,
+    ) -> AdvertisingSupportCalculation:
+        """
+        Рассчитывает рекламную поддержку один раз.
+
+        При повторном вызове возвращает ранее
+        сохранённый результат без перерасчёта.
+        """
+
+        # 1. Блокируем заказ на время расчёта.
+
+        order = Order.objects.select_for_update().get(
+            pk=order.pk
+        )
+
+        # 2. Проверяем наличие сохранённого расчёта.
+
+        existing = (
+            AdvertisingSupportCalculation.objects
+            .filter(order=order)
+            .first()
+        )
+
+        if existing is not None:
+
+            current_snapshot = (
+                AdvertisingSupportEngine
+                .get_order_snapshot(order)
+            )
+
+            saved_snapshot = (
+                existing.calculation_details.get(
+                    "order_snapshot"
+                )
+            )
+
+            if current_snapshot != saved_snapshot:
+                raise AdvertisingSupportError(
+                    "Заказ изменился после расчёта "
+                    "рекламной поддержки."
+                )
+
+            return existing
+
+        # Не рассчитываем поддержку для заказов,
+        # которые уже были созданы в 1С.
+
+        if order.one_c_order_id:
+            raise AdvertisingSupportError(
+                "Заказ уже создан в 1С."
+            )
+
+        # 3. Фиксируем исходное состояние заказа.
+
+        order_snapshot = (
+            AdvertisingSupportEngine
+            .get_order_snapshot(order)
+        )
+
+        # 4. Выполняем расчёт.
+
+        result = AdvertisingSupportEngine.preview(order)
+
+        # 5. Подготавливаем детализацию правил.
+
+        rules_details = []
+
+        for rule_result in result.rules:
+
+            rule = rule_result.rule
+
+            rules_details.append({
+                "rule_id": rule.pk,
+                "rule_name": rule.name,
+                "brand_id": str(rule.brand_id),
+                "support_type": rule.support_type,
+                "calculation_type": rule.calculation_type,
+                "source_categories": rule.source_categories,
+                "quantity_multiplier": str(
+                    rule.quantity_multiplier
+                ),
+                "amount_percent": str(
+                    rule.amount_percent
+                ),
+                "allowed_quantities": rule.allowed_quantities,
+                "quantity_multiple": rule.quantity_multiple,
+                "discount_percent": str(
+                    rule.discount_percent
+                ),
+                "target_category": rule.target_category,
+                "target_product_id": (
+                    str(rule.target_product_id)
+                    if rule.target_product_id
+                    else None
+                ),
+                "source_quantity": str(
+                    rule_result.source_quantity
+                ),
+                "source_amount": str(
+                    rule_result.source_amount
+                ),
+                "required_quantity": (
+                    rule_result.required_quantity
+                ),
+                "selected_quantity": (
+                    rule_result.selected_quantity
+                ),
+                "missing_quantity": (
+                    rule_result.missing_quantity
+                ),
+                "budget": (
+                    str(rule_result.budget)
+                    if rule_result.budget is not None
+                    else None
+                ),
+                "remaining_budget": (
+                    str(rule_result.remaining_budget)
+                    if rule_result.remaining_budget is not None
+                    else None
+                ),
+                "base_amount": str(
+                    rule_result.base_amount
+                ),
+                "requested_compensation": str(
+                    rule_result.requested_compensation
+                ),
+                "compensation_amount": str(
+                    rule_result.compensation_amount
+                ),
+                "deductions": {
+                    str(key): str(value)
+                    for key, value
+                    in rule_result.deductions.items()
+                },
+            })
+
+        # 6. Сохраняем заголовок расчёта.
+
+        calculation = (
+            AdvertisingSupportCalculation.objects.create(
+                order=order,
+                is_enabled=result.is_enabled,
+                base_amount=result.base_amount,
+                support_amount=result.support_amount,
+                compensation_amount=(
+                    result.compensation_amount
+                ),
+                calculation_details={
+                    "version": 1,
+                    "order_snapshot": order_snapshot,
+                    "currency_rate": (
+                        str(result.currency_rate)
+                        if result.currency_rate is not None
+                        else None
+                    ),
+                    "currency_rate_date": (
+                        result.currency_rate_date
+                    ),
+                    "selected_quantity": (
+                        result.selected_quantity
+                    ),
+                    "deductions": {
+                        str(key): str(value)
+                        for key, value
+                        in result.deductions.items()
+                    },
+                    "rules": rules_details,
+                },
+            )
+        )
+
+        # 7. Подготавливаем товарные строки.
+
+        support_items = []
+
+        for rule_result in result.rules:
+
+            rule = rule_result.rule
+
+            for item in rule_result.items:
+
+                discount = rule.discount_percent
+                final_amount = item.final_amount(discount)
+
+                if (
+                    discount != discount.to_integral_value()
+                    or not ZERO <= discount < Decimal("100")
+                    or final_amount <= ZERO
+                ):
+                    raise AdvertisingSupportError(
+                        "Недопустимая скидка или сумма "
+                        "рекламной продукции: "
+                        f"{item.product_id}"
+                    )
+
+                support_items.append(
+                    AdvertisingSupportItem(
+                        calculation=calculation,
+                        rule=rule,
+                        product=item.product,
+                        support_type=rule.support_type,
+                        quantity=item.quantity,
+                        base_price=item.base_price,
+                        base_amount=item.base_amount,
+                        discount_percent=discount,
+                        amount=final_amount,
+                    )
+                )
+
+        # 8. Проверяем итоговые суммы.
+
+        support_total = money(
+            sum(
+                (item.base_amount for item in support_items),
+                ZERO,
+            )
+        )
+
+        compensation_total = money(
+            sum(
+                (item.amount for item in support_items),
+                ZERO,
+            )
+        )
+
+        if support_total != result.support_amount:
+            raise AdvertisingSupportError(
+                "Не совпадает стоимость "
+                "рекламной продукции."
+            )
+
+        if compensation_total != result.compensation_amount:
+            raise AdvertisingSupportError(
+                "Не совпадает сумма компенсации."
+            )
+
+        # 9. Сохраняем товарные строки.
+
+        AdvertisingSupportItem.objects.bulk_create(
+            support_items
+        )
+
+        # 10. Проверяем неизменность заказа.
+
+        if (
+            AdvertisingSupportEngine.get_order_snapshot(order)
+            != order_snapshot
+        ):
+            raise AdvertisingSupportError(
+                "Заказ изменился во время расчёта "
+                "рекламной поддержки."
+            )
+
+        return calculation
+
+    @staticmethod
+    def get_order_snapshot(order: Order) -> dict:
+        """
+        Фиксирует состояние заказа, влияющее
+        на расчёт рекламной поддержки.
+        """
+
+        order = Order.objects.get(pk=order.pk)
+
+        rows, django_total = prepare_order_rows(order)
+
+        return {
+            "customer_id": str(order.customer_id),
+            "contract_id": str(order.contract_id),
+            "warehouse_id": str(order.warehouse_id),
+            "price_type_id": str(order.price_type_id),
+            "agreement_price_type_id": (
+                str(order.contract.agreement.price_type_id)
+                if order.contract_id
+                and order.contract.agreement_id
+                else None
+            ),
+            "amount": str(money(order.amount)),
+            "django_total": str(django_total),
+            "items": [
+                {
+                    "index": row["index"],
+                    "item_id": str(row["item"].pk),
+                    "line_number": row["item"].line_number,
+                    "product_id": str(
+                        row["item"].product_id
+                    ),
+                    "quantity": str(row["quantity"]),
+                    "base_price": str(row["base_price"]),
+                    "base_total": str(row["base_total"]),
+                    "original_amount": str(
+                        row["original_amount"]
+                    ),
+                    "final_amount": str(
+                        row["final_amount"]
+                    ),
+                    "percent": str(row["percent"]),
+                    "is_gift": row["is_gift"],
+                }
+                for row in rows
+            ],
+        }
