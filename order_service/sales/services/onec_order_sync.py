@@ -34,6 +34,10 @@ from sales.services.onec_invoices import (
     post_onec_invoice,
 )
 
+from advertising_support.services.engine import (
+    AdvertisingSupportEngine,
+)
+
 logger = logging.getLogger(__name__)
 
 class OrderSyncError(Exception):
@@ -171,6 +175,25 @@ def sync_order_to_onec(order_id):
             if existing:
                 order = save_onec_result(order, existing)
             else:
+                # Рассчитываем и сохраняем рекламную поддержку.
+                # При повторной попытке используется ранее
+                # сохраненный результат.
+
+                calculation = (
+                    AdvertisingSupportEngine.calculate_once(order)
+                )
+
+                logger.info(
+                    "Заказ %s: рекламная поддержка, "
+                    "расчет=%s, включена=%s, "
+                    "стоимость=%s, компенсация=%s",
+                    order.pk,
+                    calculation.pk,
+                    calculation.is_enabled,
+                    calculation.support_amount,
+                    calculation.compensation_amount,
+                )
+
                 result = create_onec_order(order)
                 order = save_onec_result(order, result)
 

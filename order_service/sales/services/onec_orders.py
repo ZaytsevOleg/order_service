@@ -8,7 +8,9 @@ from sales.services.onec_signatories import (
     OneCSignatoriesError,
 )
 
-
+from advertising_support.models import (
+    AdvertisingSupportCalculation,
+)
 
 
 class OneCOrderError(Exception):
@@ -33,6 +35,13 @@ def create_onec_order(order):
     """
     if order.one_c_order_id:
         raise OneCOrderError("Заказ уже связан с документом 1С")
+
+    if not AdvertisingSupportCalculation.objects.filter(
+        order=order
+    ).exists():
+        raise OneCOrderError(
+            "Не выполнен расчет рекламной поддержки заказа"
+        )
 
     connection = get_onec_connection()
     payload = build_order_payload(order)
