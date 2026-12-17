@@ -4,6 +4,9 @@ from uuid import UUID
 from django.utils import timezone
 from sales.models import OrderItem
 from catalog.models import OrganizationVatSetting
+from advertising_support.services.payload import (
+    apply_advertising_support,
+)
 
 ZERO_GUID = "00000000-0000-0000-0000-000000000000"
 CENT = Decimal("0.01")
@@ -232,6 +235,11 @@ def build_order_payload(order):
     document_date = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M:%S")
 
     rows, django_total = prepare_order_rows(order)
+
+    # Применяем сохранённую рекламную поддержку
+    # после компенсации промоподарков.
+
+    rows = apply_advertising_support(order, rows)
 
     products = []
     exported_total = Decimal("0.00")
