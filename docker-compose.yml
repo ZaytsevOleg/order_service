@@ -47,7 +47,7 @@ services:
       - order_service_front
 
   worker:
-    image: local/order-service-web:1.0.2
+    image: local/order-service-web:1.0.7
     container_name: order_service_worker
 
     entrypoint: []
