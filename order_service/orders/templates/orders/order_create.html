@@ -607,6 +607,31 @@
         </div>
     </div>
 
+
+    <dialog id="orderConfirmDialog"
+            class="order-confirm-dialog"
+            aria-labelledby="orderConfirmTitle"
+            aria-describedby="orderConfirmDescription">
+        <button type="button" class="promo-modal-close"
+                id="orderConfirmClose" aria-label="Закрыть">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <h3 id="orderConfirmTitle" class="promo-modal-title">
+            Подтверждение заказа
+        </h3>
+        <div id="orderConfirmDescription" class="promo-modal-content">
+            <p><strong>Вы уверены, что хотите оформить заказ?</strong></p>
+            <p>После оформления заказ будет передан в обработку
+                и станет недоступен для редактирования на сайте.</p>
+        </div>
+        <div class="order-confirm-dialog-actions">
+            <button type="button" class="secondary-btn"
+                    id="orderConfirmCancel" autofocus>Вернуться к заказу</button>
+            <button type="button" class="primary-btn"
+                    id="orderConfirmAccept">Оформить заказ</button>
+        </div>
+    </dialog>
+
 </div>
 
 
@@ -6845,58 +6870,55 @@ document.addEventListener("DOMContentLoaded", function () {
         );
     }
 
-    if (submitBtn) {
+    const orderConfirmDialog = document.getElementById("orderConfirmDialog");
+    const orderConfirmCancel = document.getElementById("orderConfirmCancel");
+    const orderConfirmClose = document.getElementById("orderConfirmClose");
+    const orderConfirmAccept = document.getElementById("orderConfirmAccept");
+    let orderSubmitting = false;
 
-        submitBtn.addEventListener(
-            "click",
-            async function () {
+    submitBtn.addEventListener("click", function () {
+        if (currentStep !== 5 || orderSubmitting || submitBtn.disabled) return;
+        if (!orderConfirmDialog.open) orderConfirmDialog.showModal();
+    });
 
-                submitBtn.disabled = true;
-
-                const originalText =
-                    submitBtn.textContent;
-
-                submitBtn.textContent =
-                    "Оформление...";
-
-
-                try {
-
-                    const data =
-                        await confirmDraftOrder();
-
-
-                    console.log(
-                        "Заказ принят в обработку:",
-                        data
-                    );
-
-
-                    window.location.href =
-                        data.redirect_url;
-
-
-                } catch (error) {
-
-                    console.error(
-                        "Не удалось оформить заказ:",
-                        error
-                    );
-
-                    alert(
-                        error.message
-                        || "Не удалось оформить заказ."
-                    );
-
-                    submitBtn.disabled =
-                        false;
-
-                    submitBtn.textContent =
-                        originalText;
-                }
-            }
-        );
+    function closeOrderConfirmation() {
+        if (!orderSubmitting) orderConfirmDialog.close();
     }
+
+    orderConfirmCancel.addEventListener("click", closeOrderConfirmation);
+    orderConfirmClose.addEventListener("click", closeOrderConfirmation);
+    orderConfirmDialog.addEventListener("cancel", function (event) {
+        if (orderSubmitting) event.preventDefault();
+    });
+
+    orderConfirmAccept.addEventListener("click", async function () {
+        if (orderSubmitting || !orderConfirmDialog.open || currentStep !== 5) return;
+        orderSubmitting = true;
+        const originalText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Оформление...";
+        orderConfirmAccept.disabled = true;
+        orderConfirmCancel.disabled = true;
+        orderConfirmClose.disabled = true;
+        orderConfirmAccept.textContent = "Оформление...";
+
+        try {
+            const data = await confirmDraftOrder();
+            console.log("Заказ принят в обработку:", data);
+            window.location.href = data.redirect_url;
+        } catch (error) {
+            console.error("Не удалось оформить заказ:", error);
+            orderSubmitting = false;
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+            orderConfirmAccept.disabled = false;
+            orderConfirmCancel.disabled = false;
+            orderConfirmClose.disabled = false;
+            orderConfirmAccept.textContent = "Оформить заказ";
+            orderConfirmDialog.close();
+            alert(error.message || "Не удалось оформить заказ.");
+        }
+    });
 
     async function confirmDraftOrder() {
 

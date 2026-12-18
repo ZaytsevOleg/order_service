@@ -1878,3 +1878,37 @@ body.promo-modal-open {
         grid-template-columns: 1fr;
     }
 }
+
+/* Подтверждение оформления заказа */
+.order-confirm-dialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 28px;
+    border: 1px solid var(--brand-border);
+    border-radius: 20px;
+    background: var(--brand-surface);
+    color: var(--brand-text);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+    overflow-y: auto;
+}
+.order-confirm-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.42);
+}
+.order-confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+.order-confirm-dialog button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+@media (max-width: 600px) {
+    .order-confirm-dialog { padding: 20px; }
+    .order-confirm-dialog-actions { flex-direction: column; }
+    .order-confirm-dialog-actions button { width: 100%; }
+}
