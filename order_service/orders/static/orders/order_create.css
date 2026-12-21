@@ -1912,3 +1912,63 @@ body.promo-modal-open {
     .order-confirm-dialog-actions { flex-direction: column; }
     .order-confirm-dialog-actions button { width: 100%; }
 }
+/* Недостаточное количество товаров */
+
+.stock-shortage-dialog {
+    width: min(620px, calc(100% - 32px));
+}
+
+.stock-shortage-dialog .promo-modal-title i {
+    color: #b7791f;
+    margin-right: 6px;
+}
+
+.stock-shortage-items {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.stock-shortage-item {
+    padding: 16px;
+    border: 1px solid var(--brand-border);
+    border-radius: 12px;
+    background: var(--brand-surface-soft);
+}
+
+.stock-shortage-name {
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.stock-shortage-article {
+    margin-top: 4px;
+    color: var(--brand-muted);
+    font-size: 12px;
+}
+
+.stock-shortage-quantities {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.stock-shortage-quantities span {
+    display: block;
+    color: var(--brand-muted);
+    font-size: 12px;
+}
+
+.stock-shortage-quantities strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 500;
+}
+
+.stock-shortage-missing strong {
+    color: #b42318;
+}

@@ -632,6 +632,42 @@
         </div>
     </dialog>
 
+    <dialog id="stockShortageDialog"
+            class="order-confirm-dialog stock-shortage-dialog"
+            aria-labelledby="stockShortageTitle">
+
+        <h3 id="stockShortageTitle" class="promo-modal-title">
+            <i class="bi bi-exclamation-triangle"></i>
+            Недостаточно товара на складе
+        </h3>
+
+        <div class="promo-modal-content">
+
+            <p id="stockShortageWarehouse"></p>
+
+            <p>
+                Доступное количество некоторых товаров
+                меньше указанного в заказе.
+                Скорректируйте состав заказа.
+            </p>
+
+            <div id="stockShortageItems"
+                class="stock-shortage-items">
+            </div>
+
+        </div>
+
+        <div class="order-confirm-dialog-actions">
+            <button type="button"
+                    class="primary-btn"
+                    id="stockShortageBack"
+                    autofocus>
+                Вернуться к товарам
+            </button>
+        </div>
+
+    </dialog>
+
 </div>
 
 
@@ -1046,7 +1082,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return promotions;
     }
 
-    async function saveDraftPromotions() {
+    async function saveDraftPromotions(strict = false) {
 
         if (draftPromotionsSavePending) {
 
@@ -1128,15 +1164,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!response.ok) {
 
-                console.error(
-                    "Ошибка сохранения промо:",
-                    data
-                );
-
-                throw new Error(
-                    data.error
+                const error = new Error(
+                    data?.error
                     || `HTTP ${response.status}`
                 );
+
+                error.status = response.status;
+                error.code = data?.code;
+                error.data = data;
+
+                throw error;
             }
 
 
@@ -1145,6 +1182,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 data
             );
 
+            return data;
 
         } catch (error) {
 
@@ -1154,6 +1192,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 error
             );
 
+            if (strict) {
+                throw error;
+            }
 
         } finally {
 
@@ -4218,7 +4259,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return items;
     }
 
-    async function saveDraftItems() {
+    async function saveDraftItems(strict = false) {
 
         if (draftItemsSavePending) {
 
@@ -4270,15 +4311,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!response.ok) {
 
-                console.error(
-                    "Ошибка сохранения черновика:",
-                    data
-                );
-
-                throw new Error(
+                const error = new Error(
                     data.error
                     || `HTTP ${response.status}`
                 );
+
+                error.status = response.status;
+                error.code = data.code;
+                error.data = data;
+
+                throw error;
             }
 
 
@@ -4287,6 +4329,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 data
             );
 
+            return data;
 
         } catch (error) {
 
@@ -4295,6 +4338,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 + "товары черновика:",
                 error
             );
+
+            if (strict) {
+                throw error;
+            }
 
         } finally {
 
@@ -4317,6 +4364,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (
             !draftOrderId
             || isRestoringDraft
+            || draftFinalizing
         ) {
             return;
         }
@@ -4354,6 +4402,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const response = await fetch(
             `/orders/api/draft/${draftOrderId}/state/`,
             {
+                cache: "no-store",
                 headers: {
                     "X-Requested-With":
                         "XMLHttpRequest",
@@ -4400,18 +4449,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Ошибка загрузки черновика:",
                 data
             );
-
-            throw new Error(
-                data.error
-                || `HTTP ${response.status}`
-            );
-        }
-
-
-        return data;
-
-
-        if (!response.ok) {
 
             throw new Error(
                 data.error
@@ -4819,6 +4856,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (
             !draftOrderId
             || isRestoringDraft
+            || draftFinalizing
         ) {
             return;
         }
@@ -4863,6 +4901,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const regularItems = [];
 
+        const stockTotals = getCartStockTotals();
+
         cart.forEach(
             function (
                 item,
@@ -4891,21 +4931,24 @@ document.addEventListener("DOMContentLoaded", function () {
                 ]
             ) {
 
+                const productStock =
+                    stockTotals.get(
+                        String(item.product_id)
+                    );
+
                 const stockQuantity =
-                    Number(
-                        item.stock_quantity
-                    ) || 0;
+                    productStock?.stock ?? 0;
+
+                const totalQuantity =
+                    productStock?.quantity ?? 0;
+
+                const shortageQuantity = Math.max(
+                    0,
+                    totalQuantity - stockQuantity
+                );
 
                 const hasStockShortage =
-                    item.quantity
-                    > stockQuantity;
-
-                const shortageQuantity =
-                    Math.max(
-                        0,
-                        item.quantity
-                        - stockQuantity
-                    );
+                    shortageQuantity > 0;
 
                 const element =
                     document.createElement(
@@ -4943,7 +4986,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                 ? `
                                     <div class="cart-stock-warning">
                                         Недостаточно на складе.
-                                        Не хватает ${shortageQuantity} шт.
+                                        Всего в заказе не хватает ${shortageQuantity} шт.
                                     </div>
                                 `
                                 : ""
@@ -5181,6 +5224,35 @@ document.addEventListener("DOMContentLoaded", function () {
                 promoElement.className =
                     "cart-item cart-promo-group";
 
+                function renderPromoStockWarning(item) {
+
+                    const productStock =
+                        stockTotals.get(
+                            String(item.product_id)
+                        );
+
+                    if (!productStock) {
+                        return "";
+                    }
+
+                    const shortageQuantity = Math.max(
+                        0,
+                        productStock.quantity
+                        - productStock.stock
+                    );
+
+                    if (shortageQuantity <= 0) {
+                        return "";
+                    }
+
+                    return `
+                        <div class="cart-stock-warning">
+                            Всего в заказе не хватает
+                            ${formatStockQuantity(shortageQuantity)} шт.
+                        </div>
+                    `;
+                }
+
                 const productRows =
                     promoItems
                         .filter(
@@ -5201,6 +5273,8 @@ document.addEventListener("DOMContentLoaded", function () {
                                             ${escapeHtml(
                                                 item.name
                                             )}
+
+                                            ${renderPromoStockWarning(item)}
                                         </span>
 
                                         <strong>
@@ -5237,6 +5311,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                             <small>
                                                 Подарок
                                             </small>
+                                            ${renderPromoStockWarning(item)}
                                         </span>
 
                                         <strong>
@@ -5624,24 +5699,58 @@ document.addEventListener("DOMContentLoaded", function () {
         loadCustomersByPaymentMethod();
     }
 
-    function hasStockShortages() {
+    function getCartStockTotals() {
+
+        const quantitiesByProduct = new Map();
 
         for (const item of cart.values()) {
 
-            const stockQuantity =
-                Number(
-                    item.stock_quantity
-                ) || 0;
+            const productId =
+                String(item.product_id);
 
             const quantity =
-                Number(
-                    item.quantity
-                ) || 0;
+                Number(item.quantity) || 0;
 
-            if (
-                quantity
-                > stockQuantity
-            ) {
+            const stockQuantity = Math.max(
+                0,
+                Number(item.stock_quantity) || 0
+            );
+
+            if (quantity <= 0) {
+                continue;
+            }
+
+            if (!quantitiesByProduct.has(productId)) {
+
+                quantitiesByProduct.set(
+                    productId,
+                    {
+                        quantity: 0,
+                        stock: stockQuantity,
+                    }
+                );
+            }
+
+            const product =
+                quantitiesByProduct.get(productId);
+
+            product.quantity += quantity;
+
+            product.stock = Math.min(
+                product.stock,
+                stockQuantity
+            );
+        }
+
+        return quantitiesByProduct;
+    }
+
+
+    function hasStockShortages() {
+
+        for (const product of getCartStockTotals().values()) {
+
+            if (product.quantity > product.stock) {
                 return true;
             }
         }
@@ -6875,6 +6984,197 @@ document.addEventListener("DOMContentLoaded", function () {
     const orderConfirmClose = document.getElementById("orderConfirmClose");
     const orderConfirmAccept = document.getElementById("orderConfirmAccept");
     let orderSubmitting = false;
+    let draftFinalizing = false;
+
+    const stockShortageDialog =
+        document.getElementById("stockShortageDialog");
+
+    const stockShortageWarehouse =
+        document.getElementById("stockShortageWarehouse");
+
+    const stockShortageItems =
+        document.getElementById("stockShortageItems");
+
+    const stockShortageBack =
+        document.getElementById("stockShortageBack");
+
+
+    function formatStockQuantity(value) {
+
+        return Number(value).toLocaleString("ru-RU", {
+            maximumFractionDigits: 3,
+        });
+    }
+
+    async function refreshCartStock() {
+
+        const state = await loadDraftState();
+
+        if (!Array.isArray(state?.items)) {
+            throw new Error(
+                "Не удалось получить остатки товаров."
+            );
+        }
+
+        const stockByProduct = new Map();
+
+        state.items.forEach(function (item) {
+
+            stockByProduct.set(
+                String(item.product_id),
+                Math.max(
+                    0,
+                    Number(item.stock_quantity) || 0
+                )
+            );
+        });
+
+        cart.forEach(function (item) {
+
+            const productId =
+                String(item.product_id);
+
+            if (stockByProduct.has(productId)) {
+
+                item.stock_quantity =
+                    stockByProduct.get(productId);
+            }
+        });
+    }
+
+    function applyStockShortages(shortages) {
+
+        const stockByProduct = new Map();
+
+        shortages.forEach(function (item) {
+
+            stockByProduct.set(
+                String(item.product_id),
+                Math.max(
+                    0,
+                    Number(item.available) || 0
+                )
+            );
+        });
+
+        cart.forEach(function (item) {
+
+            const productId =
+                String(item.product_id);
+
+            if (stockByProduct.has(productId)) {
+
+                item.stock_quantity =
+                    stockByProduct.get(productId);
+            }
+        });
+
+        renderCartItems();
+        updateNextStepState();
+    }
+
+    function showStockShortages(data) {
+
+        applyStockShortages(data.shortages);
+
+        stockShortageWarehouse.textContent =
+            data.warehouse_name
+                ? `Склад: ${data.warehouse_name}`
+                : "";
+
+        stockShortageItems.replaceChildren();
+
+        data.shortages.forEach(function (item) {
+
+            const element =
+                document.createElement("div");
+
+            element.className =
+                "stock-shortage-item";
+
+            const name =
+                document.createElement("div");
+
+            name.className =
+                "stock-shortage-name";
+
+            name.textContent =
+                item.name || "Товар";
+
+            const article =
+                document.createElement("div");
+
+            article.className =
+                "stock-shortage-article";
+
+            article.textContent =
+                `Артикул: ${item.article || "—"}`;
+
+            const quantities =
+                document.createElement("div");
+
+            quantities.className =
+                "stock-shortage-quantities";
+
+            [
+                ["В заказе", item.requested],
+                ["Доступно", item.available],
+                ["Не хватает", item.missing],
+            ].forEach(function ([label, value], index) {
+
+                const block =
+                    document.createElement("div");
+
+                if (index === 2) {
+                    block.className =
+                        "stock-shortage-missing";
+                }
+
+                const caption =
+                    document.createElement("span");
+
+                caption.textContent = label;
+
+                const amount =
+                    document.createElement("strong");
+
+                amount.textContent =
+                    formatStockQuantity(value);
+
+                block.append(caption, amount);
+                quantities.appendChild(block);
+            });
+
+            element.append(
+                name,
+                article,
+                quantities
+            );
+
+            stockShortageItems.appendChild(element);
+        });
+
+        stockShortageDialog.showModal();
+    }
+
+
+    stockShortageBack.addEventListener(
+        "click",
+        function () {
+            stockShortageDialog.close();
+        }
+    );
+
+
+    stockShortageDialog.addEventListener(
+        "close",
+        function () {
+
+            currentStep = 2;
+
+            showStep(currentStep);
+        }
+    );
 
     submitBtn.addEventListener("click", function () {
         if (currentStep !== 5 || orderSubmitting || submitBtn.disabled) return;
@@ -6903,11 +7203,67 @@ document.addEventListener("DOMContentLoaded", function () {
         orderConfirmAccept.textContent = "Оформление...";
 
         try {
+
+            const expectedTotal = getCartTotalCents();
+
+            const savedDraft = await flushDraftBeforeConfirm();
+
+            if (
+                savedDraft?.amount == null
+                || !Number.isFinite(Number(savedDraft.amount))
+            ) {
+                throw new Error(
+                    "Не удалось проверить итоговую сумму заказа."
+                );
+            }
+
+            const savedTotal = Math.round(
+                Number(savedDraft.amount) * 100
+            );
+
+            if (
+                expectedTotal !== savedTotal
+                || expectedTotal !== getCartTotalCents()
+            ) {
+                const error = new Error(
+                    "Сумма заказа изменилась. "
+                    + "Проверьте актуальную сумму "
+                    + "и повторите оформление."
+                );
+
+                error.code = "order_amount_changed";
+
+                throw error;
+            }
+
             const data = await confirmDraftOrder();
+
             console.log("Заказ принят в обработку:", data);
+
             window.location.href = data.redirect_url;
+
         } catch (error) {
             console.error("Не удалось оформить заказ:", error);
+
+            if (
+                error.status === 409
+                && error.code === "insufficient_stock"
+            ) {
+
+                try {
+
+                    await refreshCartStock();
+
+                } catch (refreshError) {
+
+                    console.error(
+                        "Не удалось обновить остатки корзины:",
+                        refreshError
+                    );
+                }
+            }
+
+            draftFinalizing = false;
             orderSubmitting = false;
             submitBtn.disabled = false;
             submitBtn.textContent = originalText;
@@ -6916,9 +7272,115 @@ document.addEventListener("DOMContentLoaded", function () {
             orderConfirmClose.disabled = false;
             orderConfirmAccept.textContent = "Оформить заказ";
             orderConfirmDialog.close();
-            alert(error.message || "Не удалось оформить заказ.");
+
+            if (
+                error.status === 409
+                && error.code === "insufficient_stock"
+                && Array.isArray(error.data?.shortages)
+                && error.data.shortages.length > 0
+            ) {
+
+                showStockShortages(error.data);
+
+            } else if (
+                error.code === "order_amount_changed"
+            ) {
+
+                alert(error.message);
+
+                window.location.reload();
+
+            } else {
+
+                alert(
+                    error.message
+                    || "Не удалось оформить заказ."
+                );
+            }
         }
     });
+
+    function cancelDraftSaveTimers() {
+        if (draftItemsSaveTimer) {
+            clearTimeout(draftItemsSaveTimer);
+            draftItemsSaveTimer = null;
+        }
+
+        if (draftPromotionsSaveTimer) {
+            clearTimeout(draftPromotionsSaveTimer);
+            draftPromotionsSaveTimer = null;
+        }
+    }
+
+    async function waitForDraftSaves() {
+        const deadline = Date.now() + 30000;
+
+        while (
+            draftItemsSavePending
+            || draftPromotionsSavePending
+        ) {
+            if (Date.now() >= deadline) {
+                throw new Error(
+                    "Не удалось дождаться сохранения заказа. "
+                    + "Попробуйте повторить оформление."
+                );
+            }
+
+            await new Promise(function (resolve) {
+                setTimeout(resolve, 50);
+            });
+        }
+    }
+
+    function getCartTotalCents() {
+        let total = 0;
+
+        cart.forEach(function (item) {
+            const price = Number(item.price);
+            const quantity = Number(item.quantity);
+
+            if (
+                !Number.isFinite(price)
+                || !Number.isFinite(quantity)
+            ) {
+                throw new Error(
+                    "Некорректная сумма товара в корзине."
+                );
+            }
+
+            total += Math.round(
+                price * quantity * 100
+            );
+        });
+
+        return total;
+    }
+
+    async function flushDraftBeforeConfirm() {
+
+        draftFinalizing = true;
+
+        try {
+
+            cancelDraftSaveTimers();
+
+            await waitForDraftSaves();
+
+            cancelDraftSaveTimers();
+
+            draftItemsSaveRequestedAgain = false;
+            draftPromotionsSaveRequestedAgain = false;
+
+            await saveDraftItems(true);
+
+            return await saveDraftPromotions(true);
+
+        } finally {
+
+            cancelDraftSaveTimers();
+
+        }
+    }
 
     async function confirmDraftOrder() {
 
@@ -6986,10 +7448,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 data
             );
 
-            throw new Error(
+            const error = new Error(
                 data.error
                 || `HTTP ${response.status}`
             );
+
+            error.status = response.status;
+            error.code = data.code;
+            error.data = data;
+
+            throw error;
         }
 
 

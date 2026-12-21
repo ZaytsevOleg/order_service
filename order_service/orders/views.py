@@ -45,6 +45,7 @@ from django.views.decorators.http import require_POST, require_GET
 from sales.services.warehouse import (
     find_order_warehouse,
     OrderWarehouseError,
+    OrderWarehouseNoStockError,
 )
 from orders.services.promo_engine import PromoEngine
 from sales.shipping.shipping_calendar import (
@@ -3281,17 +3282,17 @@ def save_draft_items(
 
             shortages.append(
                 {
-                    "product_id":
-                        product_id,
-
-                    "name":
-                        product.name,
-
-                    "requested":
-                        str(quantity),
-
-                    "available":
-                        str(stock_quantity),
+                    "product_id": product_id,
+                    "article": product.article,
+                    "name": product.name,
+                    "requested": str(quantity),
+                    "available": str(
+                        max(stock_quantity, Decimal("0"))
+                    ),
+                    "missing": str(
+                        quantity
+                        - max(stock_quantity, Decimal("0"))
+                    ),
                 }
             )
 
@@ -3299,10 +3300,14 @@ def save_draft_items(
     if shortages:
         return JsonResponse(
             {
-                "error":
-                    "Недостаточно товара на складе.",
-                "shortages":
-                    shortages,
+                "error": (
+                    "Недостаточно товара на складе. "
+                    "Скорректируйте количество товаров."
+                ),
+                "code": "insufficient_stock",
+                "warehouse_id": None,
+                "warehouse_name": "",
+                "shortages": shortages,
             },
             status=409,
         )
@@ -5125,6 +5130,44 @@ def confirm_order_draft(
                     )
                 )
 
+            except OrderWarehouseNoStockError:
+
+                items_by_product = {
+                    str(item.product_id): item
+                    for item in items
+                }
+
+                shortages = []
+
+                for product_id, quantity in quantities_by_product.items():
+
+                    item = items_by_product[product_id]
+
+                    shortages.append(
+                        {
+                            "product_id": product_id,
+                            "article": item.article,
+                            "name": item.product_name,
+                            "requested": str(quantity),
+                            "available": "0",
+                            "missing": str(quantity),
+                        }
+                    )
+
+                return JsonResponse(
+                    {
+                        "error": (
+                            "Все товары заказа отсутствуют "
+                            "на складе. Скорректируйте заказ."
+                        ),
+                        "code": "insufficient_stock",
+                        "warehouse_id": None,
+                        "warehouse_name": "",
+                        "shortages": shortages,
+                    },
+                    status=409,
+                )
+
             except OrderWarehouseError as exc:
 
                 return JsonResponse(
@@ -5168,74 +5211,53 @@ def confirm_order_draft(
 
             shortages = []
 
+            items_by_product = {
+                str(item.product_id): item
+                for item in items
+            }
 
-            for (
-                product_id,
-                quantity,
-            ) in quantities_by_product.items():
+            for product_id, quantity in quantities_by_product.items():
 
-                available = (
+                available = max(
                     stock_by_product.get(
                         product_id,
                         Decimal("0"),
-                    )
+                    ),
+                    Decimal("0"),
                 )
-
 
                 if quantity > available:
 
-                    product_name = next(
-                        (
-                            item.product_name
-                            for item
-                            in items
-                            if str(
-                                item.product_id
-                            ) == product_id
-                        ),
-                        product_id,
-                    )
-
+                    item = items_by_product[product_id]
 
                     shortages.append(
                         {
-                            "product_id":
-                                product_id,
-
-                            "name":
-                                product_name,
-
-                            "requested":
-                                str(quantity),
-
-                            "available":
-                                str(available),
+                            "product_id": product_id,
+                            "article": item.article,
+                            "name": item.product_name,
+                            "requested": str(quantity),
+                            "available": str(available),
+                            "missing": str(quantity - available),
                         }
                     )
 
+            if shortages:
 
-                if shortages:
-
-                    return JsonResponse(
-                        {
-                            "error":
-                                "Недостаточно товара "
-                                "на складе.",
-
-                            "warehouse_id":
-                                str(
-                                    order_warehouse.warehouse_id
-                                ),
-
-                            "warehouse_name":
-                                order_warehouse.name,
-
-                            "shortages":
-                                shortages,
-                        },
-                        status=409,
-                    )
-
+                return JsonResponse(
+                    {
+                        "error": (
+                            "Недостаточно товара на складе. "
+                            "Скорректируйте количество товаров."
+                        ),
+                        "code": "insufficient_stock",
+                        "warehouse_id": str(
+                            order_warehouse.warehouse_id
+                        ),
+                        "warehouse_name": order_warehouse.name,
+                        "shortages": shortages,
+                    },
+                    status=409,
+                )
 
             # =================================================
             # Пересчитываем сумму именно из OrderItem

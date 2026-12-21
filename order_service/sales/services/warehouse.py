@@ -15,6 +15,10 @@ class OrderWarehouseNotFoundError(
 ):
     """Не найден склад с остатками товаров заказа."""
 
+class OrderWarehouseNoStockError(
+    OrderWarehouseNotFoundError
+):
+    """На активных складах нет остатков товаров заказа."""
 
 class MultipleOrderWarehousesError(
     OrderWarehouseError
@@ -125,7 +129,7 @@ def find_order_warehouse(
 
     if not warehouse_ids:
 
-        raise OrderWarehouseNotFoundError(
+        raise OrderWarehouseNoStockError(
             "Не найден склад с остатками "
             "товаров заказа."
         )
