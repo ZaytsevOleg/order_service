@@ -2043,30 +2043,23 @@ def apply_promotion(
         )
 
 
-        # Обычная скидка клиента.
-        #
-        # Для подарочной акции она остаётся обычной.
-        # Для скидочной акции ниже заменим её
-        # на промо-скидку.
-        customer_discount = (
-            access.discount_percent
-            or Decimal("0.00")
-        )
+        # Для акционных товаров скидка клиента
+        # не применяется.
 
+        if promo.reward_type == PromoAction.REWARD_DISCOUNT:
+            # Применяется только скидка акции.
+            applied_discount = Decimal(
+                str(promo.discount_percent or "0.00")
+            )
 
-        applied_discount = (
-            customer_discount
-        )
+        elif promo.reward_type == PromoAction.REWARD_GIFT:
+            # Оплачиваемые товары без скидки клиента.
+            applied_discount = Decimal("0.00")
 
-
-        if (
-            promo.reward_type
-            == PromoAction.REWARD_DISCOUNT
-        ):
-
-            applied_discount = (
-                promo.discount_percent
-                or Decimal("0.00")
+        else:
+            return JsonResponse(
+                {"error": "Неизвестный тип промоакции."},
+                status=400,
             )
 
 
