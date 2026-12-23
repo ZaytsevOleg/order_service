@@ -2867,6 +2867,7 @@ def create_order_draft(request):
 
 @login_required
 @require_POST
+@transaction.atomic
 def save_draft_items(
     request,
     order_id,
@@ -2878,6 +2879,9 @@ def save_draft_items(
 
     order = (
         Order.objects
+        .select_for_update(
+            of=("self",)
+        )
         .select_related(
             "customer",
             "contract",
@@ -3082,6 +3086,8 @@ def save_draft_items(
                 is_promo_product=False,
                 is_promo_gift=False,
             ).delete()
+
+            renumber_order_items(order)
 
             promo_amount = (
                 OrderItem.objects
@@ -3469,6 +3475,7 @@ def save_draft_items(
             prepared_items
         )
 
+        renumber_order_items(order)
 
         promo_amount = (
             OrderItem.objects
@@ -3528,6 +3535,7 @@ def save_draft_items(
 
 @login_required
 @require_POST
+@transaction.atomic
 def save_draft_promotions(
     request,
     order_id,
@@ -3539,6 +3547,9 @@ def save_draft_promotions(
 
     order = (
         Order.objects
+        .select_for_update(
+            of=("self",)
+        )
         .select_related(
             "customer",
             "contract",
@@ -3715,6 +3726,7 @@ def save_draft_promotions(
                 | Q(is_promo_gift=True)
             ).delete()
 
+            renumber_order_items(order)
 
             order.amount = (
                 OrderItem.objects
@@ -4352,6 +4364,7 @@ def save_draft_promotions(
             order_items
         )
 
+        renumber_order_items(order)
 
         order.amount = (
             OrderItem.objects
@@ -4403,33 +4416,68 @@ def save_draft_promotions(
         }
     )
 
+@transaction.atomic
 def renumber_order_items(order):
+    """
+    Восстанавливает последовательную нумерацию строк заказа.
+
+    Порядок:
+    1. Обычные товары.
+    2. Оплачиваемые акционные товары.
+    3. Подарочные товары.
+    """
 
     items = list(
         OrderItem.objects
+        .select_for_update()
         .filter(order=order)
         .order_by(
-            "is_promo_product",
             "is_promo_gift",
+            "is_promo_product",
             "line_number",
             "id",
         )
     )
 
-    for index, item in enumerate(
-        items,
-        start=1,
+    if not items:
+        return
+
+    # Если нумерация уже правильная,
+    # дополнительные запросы на запись не нужны.
+    if all(
+        item.line_number == index
+        for index, item in enumerate(items, start=1)
     ):
+        return
+
+    # Временный диапазон выше всех существующих номеров.
+    max_line = max(
+        item.line_number
+        for item in items
+    )
+
+    # Этап 1. Освобождаем диапазон окончательных номеров.
+    for index, item in enumerate(items, start=1):
+        item.line_number = max_line + index
+
+    OrderItem.objects.bulk_update(
+        items,
+        ["line_number"],
+    )
+
+    # Этап 2. Присваиваем последовательные номера.
+    for index, item in enumerate(items, start=1):
         item.line_number = index
 
     OrderItem.objects.bulk_update(
         items,
         ["line_number"],
-    )    
+    )
 
 
 @login_required
 @require_POST
+@transaction.atomic
 def save_draft_shipping(
     request,
     order_id,
@@ -4441,6 +4489,9 @@ def save_draft_shipping(
 
     order = (
         Order.objects
+        .select_for_update(
+            of=("self",)
+        )
         .select_related(
             "customer",
             "contract",
@@ -5540,6 +5591,8 @@ def confirm_order_draft(
                     "updated_at",
                 ]
             )
+
+            renumber_order_items(order)
 
             sync_task, created = OrderSyncTask.objects.get_or_create(
                 order=order,
