@@ -9,6 +9,7 @@ from catalog.models import (
     LegalEntityDeliveryAddress,
     Product,
     PriceType,
+    UserLegalEntityAccess,
 )
 
 
@@ -147,6 +148,24 @@ class Order(models.Model):
         decimal_places=2,
         default=0,
         verbose_name="Скидка, %",
+    )
+
+    discount_mode = models.CharField(
+        max_length=20,
+        choices=UserLegalEntityAccess.DISCOUNT_MODE_CHOICES,
+        default=UserLegalEntityAccess.DISCOUNT_MODE_ORDER,
+        verbose_name="Режим предоставления скидки",
+    )
+
+    configured_discount_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0,
+        verbose_name="Настроенная скидка, %",
+        help_text=(
+            "Процент скидки или товарного бонуса "
+            "на момент оформления заказа."
+        ),
     )
 
     amount = models.DecimalField(

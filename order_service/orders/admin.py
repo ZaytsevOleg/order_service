@@ -86,6 +86,8 @@ class OrderAdmin(admin.ModelAdmin):
         "user",
         "status",
         "payment_method",
+        "discount_mode",
+        "discount_percent",
         "amount",
         "created_at",
         "sent_to_1c_at",
@@ -95,6 +97,7 @@ class OrderAdmin(admin.ModelAdmin):
         "status",
         "payment_method",
         "shipping_type",
+        "discount_mode",
         "created_at",
     )
 
@@ -120,6 +123,9 @@ class OrderAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
         "sent_to_1c_at",
+        "discount_mode",
+        "configured_discount_percent",
+        "discount_percent",
         "amount",
     )
 

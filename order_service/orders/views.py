@@ -327,8 +327,14 @@ def order_create(request):
 
             order.user = request.user
             order.price_type = access.legal_entity.price_type
-            order.discount_percent = (
+            order.discount_mode = access.discount_mode
+
+            order.configured_discount_percent = (
                 access.discount_percent
+            )
+
+            order.discount_percent = (
+                access.effective_discount_percent
             )
 
             order.save()
@@ -411,7 +417,7 @@ def customer_options(request, customer_id):
                 ),
             },
             "discount_percent": str(
-                access.discount_percent
+                access.effective_discount_percent
             ),
             "contracts": [
                 {
@@ -637,7 +643,7 @@ def customer_products(request, customer_id):
     }
 
     discount_percent = (
-        access.discount_percent
+        access.effective_discount_percent
         or Decimal("0.00")
     )
 
@@ -2759,7 +2765,9 @@ def create_order_draft(request):
 
             draft = (
                 Order.objects
-                .select_for_update()
+                .select_for_update(
+                    of=("self",)
+                )
                 .filter(
                     pk=order_id,
                     user=request.user,
@@ -2807,8 +2815,15 @@ def create_order_draft(request):
             draft.contract = contract
             draft.price_type = customer.price_type
             draft.payment_method = payment_method
-            draft.discount_percent = (
+            draft.discount_mode = access.discount_mode
+
+            draft.configured_discount_percent = (
                 access.discount_percent
+                or Decimal("0.00")
+            )
+
+            draft.discount_percent = (
+                access.effective_discount_percent
                 or Decimal("0.00")
             )
 
@@ -2828,8 +2843,15 @@ def create_order_draft(request):
                 payment_method=payment_method,
                 shipping_type=Order.SHIPPING_PICKUP,
                 status=Order.STATUS_DRAFT,
-                discount_percent=(
+                discount_mode=access.discount_mode,
+
+                configured_discount_percent=(
                     access.discount_percent
+                    or Decimal("0.00")
+                ),
+
+                discount_percent=(
+                    access.effective_discount_percent
                     or Decimal("0.00")
                 ),
                 amount=Decimal("0.00"),
@@ -3106,10 +3128,23 @@ def save_draft_items(
                 2,
             )
 
+            order.discount_mode = access.discount_mode
+
+            order.configured_discount_percent = (
+                access.discount_percent
+            )
+
+            order.discount_percent = (
+                access.effective_discount_percent
+            )
+
             order.save(
                 update_fields=[
                     "amount",
                     "current_step",
+                    "discount_mode",
+                    "configured_discount_percent",
+                    "discount_percent",
                     "updated_at",
                 ]
             )
@@ -3318,7 +3353,7 @@ def save_draft_items(
 
     customer_discount = Decimal(
         str(
-            access.discount_percent
+            access.effective_discount_percent
             or "0.00"
         )
     )
@@ -3502,15 +3537,21 @@ def save_draft_items(
             access.legal_entity.price_type
         )
 
-        order.discount_percent = (
-            customer_discount
+        order.discount_mode = access.discount_mode
+
+        order.configured_discount_percent = (
+            access.discount_percent
         )
+
+        order.discount_percent = customer_discount
 
         order.save(
             update_fields=[
                 "amount",
                 "current_step",
                 "price_type",
+                "discount_mode",
+                "configured_discount_percent",
                 "discount_percent",
                 "updated_at",
             ]
@@ -3804,13 +3845,6 @@ def save_draft_promotions(
     currency_rate = Decimal(
         str(
             currency_rate_row.rate
-        )
-    )
-
-    customer_discount = Decimal(
-        str(
-            access.discount_percent
-            or "0.00"
         )
     )
 
@@ -4963,6 +4997,9 @@ def confirm_order_draft(
 
             access = (
                 UserLegalEntityAccess.objects
+                .select_for_update(
+                    of=("self",)
+                )
                 .filter(
                     user=request.user,
                     legal_entity=order.customer,
@@ -4996,6 +5033,28 @@ def confirm_order_draft(
                             "тип цен.",
                     },
                     status=400,
+                )
+
+            # =================================================
+            # Актуальность коммерческих условий
+            # =================================================
+
+            if (
+                order.discount_mode != access.discount_mode
+                or order.configured_discount_percent
+                != access.discount_percent
+                or order.discount_percent
+                != access.effective_discount_percent
+            ):
+                return JsonResponse(
+                    {
+                        "error": (
+                            "Коммерческие условия клиента изменились. "
+                            "Повторите оформление заказа."
+                        ),
+                        "code": "commercial_terms_changed",
+                    },
+                    status=409,
                 )
 
             # =================================================
@@ -5101,6 +5160,24 @@ def confirm_order_draft(
             # =================================================
 
             for item in items:
+
+                if (
+                    not item.is_promo_product
+                    and not item.is_promo_gift
+                    and item.discount_percent
+                    != access.effective_discount_percent
+                ):
+                    return JsonResponse(
+                        {
+                            "error": (
+                                "Скидки товаров не соответствуют "
+                                "актуальным коммерческим условиям. "
+                                "Повторите оформление заказа."
+                            ),
+                            "code": "commercial_terms_changed",
+                        },
+                        status=409,
+                    )
 
                 if item.quantity <= 0:
 

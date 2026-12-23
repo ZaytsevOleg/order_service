@@ -139,6 +139,7 @@ class UserLegalEntityAccessInline(admin.TabularInline):
     fields = (
         "user",
         "price_type",
+        "discount_mode",
         "discount_percent",
         "is_default",
         "is_active",
@@ -154,6 +155,7 @@ class UserLegalEntityAccessAdmin(admin.ModelAdmin):
         "legal_entity",
         "legal_entity_inn",
         "price_type",
+        "discount_mode",
         "discount_percent",
         "is_default",
         "is_active",
@@ -161,6 +163,7 @@ class UserLegalEntityAccessAdmin(admin.ModelAdmin):
 
     list_filter = (
         "price_type",
+        "discount_mode",
         "is_default",
         "is_active",
         "legal_entity__client_type",

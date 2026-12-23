@@ -4,7 +4,7 @@ from django.core.validators import (
     MinValueValidator,
     MaxValueValidator,
 )
-
+from decimal import Decimal
 
 class Brand(models.Model):
     brand_id = models.CharField(
@@ -226,6 +226,20 @@ class LegalEntity(models.Model):
 
 class UserLegalEntityAccess(models.Model):
 
+    DISCOUNT_MODE_ORDER = "order_discount"
+    DISCOUNT_MODE_QUARTERLY = "quarterly_bonus"
+
+    DISCOUNT_MODE_CHOICES = [
+        (
+            DISCOUNT_MODE_ORDER,
+            "Скидка на заказ",
+        ),
+        (
+            DISCOUNT_MODE_QUARTERLY,
+            "Товарный бонус",
+        ),
+    ]
+
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -256,6 +270,17 @@ class UserLegalEntityAccess(models.Model):
         verbose_name="Скидка, %",
     )
 
+    discount_mode = models.CharField(
+        max_length=20,
+        choices=DISCOUNT_MODE_CHOICES,
+        default=DISCOUNT_MODE_QUARTERLY,
+        verbose_name="Режим предоставления скидки",
+        help_text=(
+            "Скидка применяется непосредственно к заказу "
+            "или учитывается как ежеквартальный бонус."
+        ),
+    )
+
     is_default = models.BooleanField(
         default=False,
         verbose_name="По умолчанию",
@@ -278,6 +303,16 @@ class UserLegalEntityAccess(models.Model):
 
     def __str__(self):
         return f"{self.user.username} — {self.legal_entity.name}"
+
+    @property
+    def effective_discount_percent(self):
+        """
+        Фактическая скидка, применяемая к текущему заказу.
+        """
+        if self.discount_mode == self.DISCOUNT_MODE_ORDER:
+            return self.discount_percent
+
+        return Decimal("0.00")
 
 
 class LegalEntityDeliveryAddress(models.Model):
