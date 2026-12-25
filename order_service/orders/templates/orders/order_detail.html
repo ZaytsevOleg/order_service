@@ -255,14 +255,23 @@
                 </div>
             {% endif %}
 
+            {% if product.is_promo_gift %}
+                <div class="product-gift-label">
+                    Подарок
+                </div>
 
+            {% elif product.is_promo_product and product.promo_name %}
+                <div class="product-promo-label">
+                    {{ product.promo_name }}
+                </div>
+            {% endif %}
 
             <div class="product-details">
 
                 <div class="product-details-row">
                     <div class="product-details-item">
                         <span>Кол-во</span>
-                        <strong>{{ product.quantity }}</strong>
+                        <strong>{{ product.quantity|floatformat:"-3" }}</strong>
                     </div>
 
                     <div class="product-details-item">
