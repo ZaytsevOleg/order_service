@@ -1,4 +1,109 @@
 {% extends "base.html" %}
+{% block extra_css %}
+<style>
+
+    /* RC5 — Sections under development */
+
+    .menu-link-pending {
+        width: 100%;
+        padding: 0;
+
+        border: none;
+        background: transparent;
+
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .development-modal {
+        --bs-modal-width: 440px;
+        --bs-modal-bg: var(--brand-surface);
+        --bs-modal-color: var(--brand-text);
+        --bs-modal-border-color: var(--brand-border);
+        --bs-modal-border-radius: 20px;
+    }
+
+    .development-modal .modal-header {
+        padding: 20px 24px 8px;
+    }
+
+    .development-modal .modal-title {
+        font-size: 20px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .development-modal .modal-body {
+        padding: 16px 24px 24px;
+        text-align: center;
+    }
+
+    .development-modal-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 76px;
+        height: 76px;
+
+        margin: 0 auto 20px;
+        border-radius: 50%;
+
+        background: var(--brand-surface-soft, #f5f5f5);
+        color: var(--brand-primary);
+
+        font-size: 32px;
+    }
+
+    .development-modal h3 {
+        margin-bottom: 24px;
+
+        font-size: 19px;
+        line-height: 1.4;
+        font-weight: 600;
+    }
+
+    .development-modal-btn {
+        width: 100%;
+        min-height: 48px;
+
+        border: none;
+        border-radius: 14px;
+
+        font-size: 16px;
+        font-weight: 600;
+
+        --bs-btn-color: var(--brand-on-primary);
+        --bs-btn-bg: var(--brand-primary);
+
+        --bs-btn-hover-color: var(--brand-on-primary);
+        --bs-btn-hover-bg: var(--brand-primary-hover);
+
+        --bs-btn-active-color: var(--brand-on-primary);
+        --bs-btn-active-bg: var(--brand-primary-hover);
+    }
+
+    @media (max-width: 600px) {
+
+        .development-modal .modal-dialog {
+            margin: 12px;
+        }
+
+        .development-modal .modal-header {
+            padding: 16px 18px 8px;
+        }
+
+        .development-modal .modal-body {
+            padding: 12px 18px 20px;
+        }
+
+        .development-modal .modal-title {
+            font-size: 18px;
+        }
+    }
+
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="dashboard-page">
@@ -25,9 +130,35 @@
             </div>
 
             <a href="{% url 'order_list' %}" class="menu-link">Мои заказы</a>
-            <a href="#" class="menu-link">Каталог товаров</a>
-            <a href="#" class="menu-link">Адреса</a>
-            <a href="#" class="menu-link">Способы оплаты</a>
+            <button
+                type="button"
+                class="menu-link menu-link-pending"
+                data-bs-toggle="modal"
+                data-bs-target="#developmentModal"
+                aria-haspopup="dialog"
+            >
+                Каталог товаров
+            </button>
+
+            <button
+                type="button"
+                class="menu-link menu-link-pending"
+                data-bs-toggle="modal"
+                data-bs-target="#developmentModal"
+                aria-haspopup="dialog"
+            >
+                Адреса
+            </button>
+
+            <button
+                type="button"
+                class="menu-link menu-link-pending"
+                data-bs-toggle="modal"
+                data-bs-target="#developmentModal"
+                aria-haspopup="dialog"
+            >
+                Способы оплаты
+            </button>
             <a href="#" class="menu-link">Вернуться на сайт</a>
         </section>
 
@@ -36,8 +167,25 @@
                 Центр обучения <span>+</span>
             </div>
 
-            <a href="#" class="menu-link">Мои записи</a>
-            <a href="#" class="menu-link">Календарь мероприятий</a>
+            <button
+                type="button"
+                class="menu-link menu-link-pending"
+                data-bs-toggle="modal"
+                data-bs-target="#developmentModal"
+                aria-haspopup="dialog"
+            >
+                Мои записи
+            </button>
+
+            <button
+                type="button"
+                class="menu-link menu-link-pending"
+                data-bs-toggle="modal"
+                data-bs-target="#developmentModal"
+                aria-haspopup="dialog"
+            >
+                Календарь мероприятий
+            </button>
         </section>
 
     </div>
@@ -47,4 +195,77 @@
     </div>
 
 </div>
+<!-- Development modal -->
+
+<div
+    class="modal fade development-modal"
+    id="developmentModal"
+    tabindex="-1"
+    aria-labelledby="developmentModalTitle"
+    aria-describedby="developmentModalMessage"
+    aria-hidden="true"
+>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <div class="modal-header border-0">
+
+                <h2
+                    class="modal-title"
+                    id="developmentModalTitle"
+                >
+                    Раздел в разработке
+                </h2>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Закрыть"
+                ></button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <div class="development-modal-icon">
+                    <i class="bi bi-tools" aria-hidden="true"></i>
+                </div>
+
+                <h3 id="developmentModalMessage">
+                    Данный раздел находится в разработке
+                </h3>
+
+                <button
+                    type="button"
+                    class="btn development-modal-btn"
+                    data-bs-dismiss="modal"
+                >
+                    Понятно
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<script>
+    const developmentModal =
+        document.getElementById("developmentModal");
+
+    developmentModal.addEventListener(
+        "show.bs.modal",
+        function (event) {
+
+            const trigger = event.relatedTarget;
+
+            const title =
+                document.getElementById("developmentModalTitle");
+
+            title.textContent = trigger
+                ? trigger.textContent.trim()
+                : "Раздел в разработке";
+        }
+    );
+</script>
 {% endblock %}
