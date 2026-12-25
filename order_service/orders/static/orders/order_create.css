@@ -2809,3 +2809,137 @@ body.promo-modal-open {
         margin-top: 6px;
     }
 }
+
+/* =========================================================
+   RC5 — Mobile shipping step
+   ========================================================= */
+
+.mobile-delivery-address-preview {
+    display: none;
+}
+
+
+@media (max-width: 600px) {
+
+    /* Реквизиты менеджера и подразделения */
+
+    .shipping-info {
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .shipping-info-item {
+        min-width: 0;
+        padding: 12px;
+    }
+
+    .shipping-info-item strong {
+        overflow-wrap: anywhere;
+    }
+
+    /* Условия доставки */
+
+    .shipping-delivery-message {
+        margin-bottom: 16px;
+        padding: 12px;
+    }
+
+    /* Способ отгрузки */
+
+    .order-step[data-step="4"] .shipping-type-options {
+        display: grid;
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+        gap: 8px;
+    }
+
+    .order-step[data-step="4"] .shipping-type-option {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        gap: 6px;
+
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 48px;
+
+        margin: 0;
+        padding: 10px 8px;
+
+        background: var(--brand-surface);
+        border: 1px solid var(--brand-border);
+        border-radius: 12px;
+
+        color: var(--brand-text);
+        font-size: 14px;
+
+        cursor: pointer;
+    }
+
+    .order-step[data-step="4"] .shipping-type-option input {
+        flex-shrink: 0;
+
+        width: 18px;
+        height: 18px;
+
+        margin: 0;
+        padding: 0;
+
+        accent-color: var(--brand-primary);
+    }
+
+    .order-step[data-step="4"] .shipping-type-option:has(input:checked) {
+        border-color: var(--brand-primary);
+        background: var(--brand-surface-soft);
+    }
+
+    .order-step[data-step="4"] .shipping-type-option:has(input:checked) span {
+        color: var(--brand-primary);
+        font-weight: 600;
+    }
+
+    .order-step[data-step="4"] .shipping-type-option:has(input:disabled) {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    /* Поля формы */
+
+    .order-step[data-step="4"] .form-field select,
+    .order-step[data-step="4"] .shipping-date-input,
+    .order-step[data-step="4"] .form-field textarea {
+        box-sizing: border-box;
+
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+
+        font-size: 16px;
+    }
+
+    .order-step[data-step="4"] .form-field select,
+    .order-step[data-step="4"] .shipping-date-input {
+        min-height: 44px;
+    }
+
+    /* Полный адрес доставки */
+
+    .mobile-delivery-address-preview:not([hidden]) {
+        display: block;
+
+        margin-top: 8px;
+        padding: 10px 12px;
+
+        background: var(--brand-surface-soft);
+        border-radius: 10px;
+
+        color: var(--brand-text);
+        font-size: 13px;
+        line-height: 1.5;
+
+        overflow-wrap: anywhere;
+    }
+}

@@ -310,6 +310,12 @@
                             {{ form.delivery_address }}
 
                             <div
+                                id="mobileDeliveryAddressPreview"
+                                class="mobile-delivery-address-preview"
+                                hidden
+                            ></div>
+
+                            <div
                                 id="deliveryAddressHint"
                                 class="field-hint"
                                 hidden>
@@ -4320,6 +4326,8 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
+        updateMobileDeliveryAddress();
+
         const hasShortage =
             hasStockShortages();
 
@@ -6335,6 +6343,31 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
+    function updateMobileDeliveryAddress() {
+
+        const preview =
+            document.getElementById("mobileDeliveryAddressPreview");
+
+        if (!preview || !addressSelect || !shippingTypeSelect) {
+            return;
+        }
+
+        const selectedOption =
+            addressSelect.selectedOptions[0];
+
+        const address =
+            shippingTypeSelect.value === "delivery"
+            && addressSelect.value
+            && selectedOption
+                ? selectedOption.textContent.trim()
+                : "";
+
+        if (preview.textContent !== address) {
+            preview.textContent = address;
+        }
+
+        preview.hidden = !address;
+    }
 
     function updateShippingFields() {
 
