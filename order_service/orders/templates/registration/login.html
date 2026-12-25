@@ -1,14 +1,441 @@
+{% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="ru">
+
 <head>
-    <title>Login</title>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Вход — {{ brand_title|default:"Личный кабинет" }}</title>
+
+    {% if brand_favicon %}
+        <link rel="icon"
+              type="image/png"
+              href="{% static brand_favicon %}">
+    {% endif %}
+
+    {% if brand_theme_css %}
+        <link rel="stylesheet"
+              href="{% static brand_theme_css %}">
+    {% else %}
+        <link rel="stylesheet"
+              href="{% static 'orders/themes/default.css' %}">
+    {% endif %}
+
+    <style>
+
+        /* RC5 — Authentication page */
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+
+            display: grid;
+            place-items: center;
+
+            margin: 0;
+            padding: 24px;
+
+            background: var(--brand-bg, #f5f5f5);
+            color: var(--brand-text, #161616);
+
+            font-family: var(--brand-font, Arial, sans-serif);
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+
+            padding: 40px 36px;
+
+            background: var(--brand-surface, #ffffff);
+
+            border: 1px solid var(--brand-border, #e5e5e5);
+            border-radius: 24px;
+
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Brand */
+
+        .login-logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 64px;
+            margin-bottom: 28px;
+        }
+
+        .login-logo img {
+            display: block;
+
+            width: auto;
+            height: auto;
+            max-width: 200px;
+            max-height: 64px;
+
+            object-fit: contain;
+        }
+
+        .login-brand-name {
+            color: var(--brand-primary, #333333);
+            font-size: 28px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        /* Header */
+
+        .login-header {
+            margin-bottom: 28px;
+            text-align: center;
+        }
+
+        .login-header h1 {
+            margin: 0 0 10px;
+
+            font-size: 24px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .login-header p {
+            margin: 0;
+
+            color: var(--brand-muted, #777777);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Form */
+
+        .login-form {
+            display: grid;
+            gap: 20px;
+        }
+
+        .login-field {
+            min-width: 0;
+        }
+
+        .login-field label {
+            display: block;
+
+            margin-bottom: 8px;
+
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .login-field input {
+            display: block;
+
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            min-height: 52px;
+
+            padding: 12px 14px;
+
+            background: var(--brand-surface, #ffffff);
+            color: var(--brand-text, #161616);
+
+            border: 1px solid var(--brand-border, #dddddd);
+            border-radius: 12px;
+
+            font-family: inherit;
+            font-size: 16px;
+        }
+
+        .login-field input:focus {
+            border-color: var(--brand-primary, #333333);
+            outline: 2px solid var(--brand-primary, #333333);
+            outline-offset: 1px;
+        }
+
+        /* Password visibility */
+
+        .login-password-row {
+            position: relative;
+        }
+
+        .login-password-row input {
+            padding-right: 100px;
+        }
+
+        .login-password-toggle {
+            position: absolute;
+
+            top: 50%;
+            right: 8px;
+
+            transform: translateY(-50%);
+
+            min-height: 44px;
+            padding: 0 8px;
+
+            border: none;
+            background: transparent;
+
+            color: var(--brand-muted, #777777);
+
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+
+            cursor: pointer;
+        }
+
+        .login-password-toggle:hover {
+            color: var(--brand-primary, #333333);
+        }
+
+        /* Validation */
+
+        .login-error {
+            padding: 12px 14px;
+
+            background: #fff2f2;
+            border: 1px solid #efc5c5;
+            border-radius: 12px;
+
+            color: #a52a2a;
+
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .login-field-error {
+            margin: 6px 0 0;
+
+            color: #a52a2a;
+            font-size: 13px;
+        }
+
+        /* Submit */
+
+        .login-submit {
+            width: 100%;
+            min-height: 52px;
+
+            margin-top: 4px;
+            padding: 12px 20px;
+
+            border: none;
+            border-radius: 14px;
+
+            background: var(--brand-primary, #333333);
+            color: var(--brand-on-primary, #ffffff);
+
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: 600;
+
+            cursor: pointer;
+        }
+
+        .login-submit:hover {
+            background: var(--brand-primary-hover, #222222);
+        }
+
+        /* Support */
+
+        .login-footer {
+            margin-top: 28px;
+            padding-top: 20px;
+
+            border-top: 1px solid var(--brand-border, #eeeeee);
+
+            color: var(--brand-muted, #777777);
+
+            text-align: center;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* Mobile */
+
+        @media (max-width: 600px) {
+
+            body {
+                padding: 16px;
+            }
+
+            .login-card {
+                padding: 28px 20px;
+                border-radius: 20px;
+            }
+
+            .login-logo {
+                margin-bottom: 24px;
+            }
+
+            .login-logo img {
+                max-width: 170px;
+                max-height: 56px;
+            }
+
+            .login-header h1 {
+                font-size: 22px;
+            }
+
+            .login-form {
+                gap: 16px;
+            }
+
+        }
+
+    </style>
+
 </head>
+
 <body>
-    <h2>Login</h2>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Login</button>
-    </form>
+
+    <main class="login-card">
+
+        <div class="login-logo">
+
+            {% if brand_logo %}
+
+                <img
+                    src="{% static brand_logo %}"
+                    alt="{{ brand_title }}"
+                >
+
+            {% else %}
+
+                <span class="login-brand-name">
+                    {{ brand_title|default:"Личный кабинет" }}
+                </span>
+
+            {% endif %}
+
+        </div>
+
+        <div class="login-header">
+
+            <h1>Вход в личный кабинет</h1>
+
+            <p>Для профессиональных клиентов</p>
+
+        </div>
+
+        <form method="post" class="login-form">
+
+            {% csrf_token %}
+
+            {% if next %}
+                <input type="hidden"
+                       name="next"
+                       value="{{ next }}">
+            {% endif %}
+
+            {% if form.non_field_errors %}
+
+                <div class="login-error" role="alert">
+                    Не удалось войти.
+                    Проверьте имя пользователя и пароль.
+                </div>
+
+            {% endif %}
+
+            <div class="login-field">
+
+                <label for="{{ form.username.id_for_label }}">
+                    Имя пользователя
+                </label>
+
+                {{ form.username }}
+
+                {% for error in form.username.errors %}
+                    <p class="login-field-error" role="alert">
+                        {{ error }}
+                    </p>
+                {% endfor %}
+
+            </div>
+
+            <div class="login-field">
+
+                <label for="{{ form.password.id_for_label }}">
+                    Пароль
+                </label>
+
+                <div class="login-password-row">
+
+                    {{ form.password }}
+
+                    <button
+                        type="button"
+                        class="login-password-toggle"
+                        id="togglePassword"
+                        aria-controls="{{ form.password.id_for_label }}"
+                        hidden
+                    >
+                        Показать
+                    </button>
+
+                </div>
+
+                {% for error in form.password.errors %}
+                    <p class="login-field-error" role="alert">
+                        {{ error }}
+                    </p>
+                {% endfor %}
+
+            </div>
+
+            <button type="submit" class="login-submit">
+                Войти
+            </button>
+
+        </form>
+
+        <div class="login-footer">
+            Нет доступа к личному кабинету?
+            <br>
+            Обратитесь к вашему менеджеру.
+        </div>
+
+    </main>
+
+    <script>
+
+        const passwordInput =
+            document.getElementById(
+                "{{ form.password.id_for_label|escapejs }}"
+            );
+
+        const togglePassword =
+            document.getElementById("togglePassword");
+
+        if (passwordInput && togglePassword) {
+
+            togglePassword.hidden = false;
+
+            togglePassword.addEventListener("click", function () {
+
+                const showPassword =
+                    passwordInput.type === "password";
+
+                passwordInput.type =
+                    showPassword ? "text" : "password";
+
+                togglePassword.textContent =
+                    showPassword ? "Скрыть" : "Показать";
+
+            });
+
+        }
+
+    </script>
+
 </body>
 </html>
