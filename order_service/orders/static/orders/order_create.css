@@ -2607,3 +2607,205 @@ body.promo-modal-open {
         max-height: 90dvh;
     }
 }
+
+/* =========================================================
+   RC5 — Mobile promotions
+   ========================================================= */
+
+@media (max-width: 600px) {
+
+    /* Карточки акций */
+
+    .promo-grid {
+        gap: 12px;
+    }
+
+    .promo-card {
+        padding: 12px;
+        border-radius: 14px;
+    }
+
+    .promo-card-layout {
+        gap: 12px;
+    }
+
+    .promo-card-image-wrap {
+        height: clamp(160px, 54vw, 220px);
+    }
+
+    .promo-card h3 {
+        margin-bottom: 8px;
+
+        font-size: 17px;
+        line-height: 1.3;
+    }
+
+    .promo-card-description {
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    .promo-card-progress {
+        box-sizing: border-box;
+        width: 100%;
+    }
+
+    /* Количество промокомплектов */
+
+    .promo-add-control {
+        width: 100%;
+        min-width: 0;
+        margin-top: 14px;
+    }
+
+    .promo-add-row {
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: stretch;
+    }
+
+    .promo-add-row .quantity-control {
+        grid-template-columns: 40px 44px 40px;
+        flex: 0 0 auto;
+    }
+
+    .promo-add-row .quantity-button {
+        width: 40px;
+        height: 44px;
+        padding: 0;
+    }
+
+    .promo-quantity-input {
+        box-sizing: border-box;
+
+        width: 44px;
+        height: 44px;
+
+        margin: 0;
+        padding: 0 4px !important;
+
+        border: none !important;
+        border-left: 1px solid var(--brand-border) !important;
+        border-right: 1px solid var(--brand-border) !important;
+        border-radius: 0 !important;
+
+        background: transparent;
+        color: var(--brand-text);
+
+        font-family: inherit;
+        font-size: 16px;
+        text-align: center;
+
+        appearance: textfield;
+    }
+
+    .promo-quantity-input::-webkit-inner-spin-button,
+    .promo-quantity-input::-webkit-outer-spin-button {
+        margin: 0;
+        -webkit-appearance: none;
+    }
+
+    /* Кнопки */
+
+    .promo-add-row .promo-add-btn {
+        flex: 1 1 110px;
+
+        width: auto;
+        min-width: 0;
+        min-height: 44px;
+
+        padding: 0 12px;
+    }
+
+    .promo-card-actions {
+        margin-top: 10px;
+    }
+
+    .promo-card-actions .promo-details-btn {
+        width: 100%;
+        min-height: 44px;
+    }
+}
+
+/* =========================================================
+   RC5 — Mobile promotion details
+   ========================================================= */
+
+@media (max-width: 600px) {
+
+    #promoModal {
+        box-sizing: border-box;
+        padding: 12px;
+    }
+
+    #promoModal .promo-modal-dialog {
+        box-sizing: border-box;
+
+        width: 100%;
+        min-width: 0;
+
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+
+        display: flex;
+        flex-direction: column;
+
+        padding: 20px 16px 16px;
+
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    #promoModal .promo-modal-title {
+        flex-shrink: 0;
+
+        margin: 0 44px 16px 0;
+
+        font-size: 20px;
+        line-height: 1.3;
+
+        overflow-wrap: anywhere;
+    }
+
+    #promoModal .promo-modal-close {
+        top: 8px;
+        right: 8px;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 44px;
+        height: 44px;
+
+        font-size: 18px;
+    }
+
+    #promoModal .promo-modal-content {
+        min-height: 0;
+
+        padding-right: 4px;
+
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        overflow-wrap: anywhere;
+
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    #promoModal .promo-modal-section {
+        margin-top: 16px;
+        padding-top: 12px;
+
+        border-top: 1px solid var(--brand-border);
+    }
+
+    #promoModal .promo-modal-section h4 {
+        font-size: 15px;
+    }
+
+    #promoModal .promo-modal-section li + li {
+        margin-top: 6px;
+    }
+}
