@@ -548,6 +548,16 @@
                 </span>
             </div>
 
+            <button
+                type="button"
+                class="mobile-cart-toggle"
+                id="mobileCartToggle"
+                aria-controls="cartItems"
+                aria-expanded="false"
+                aria-label="Развернуть корзину"
+            >
+                <i class="bi bi-chevron-up" aria-hidden="true"></i>
+            </button>
 
             <div
                 class="cart-items"
@@ -870,6 +880,149 @@ document.addEventListener("DOMContentLoaded", function () {
         document.querySelector(
             ".order-cart-summary"
         );
+
+    // =====================================================
+    // Мобильная корзина
+    // =====================================================
+
+    const mobileCartToggle =
+        document.getElementById("mobileCartToggle");
+
+    const mobileCartMedia =
+        window.matchMedia("(max-width: 600px)");
+
+    // Сохраняем исходное место блока навигации.
+    const orderActionsHome =
+        document.createComment("order-actions-home");
+
+    orderCreateActions.before(orderActionsHome);
+
+    // Сохраняем связь кнопок с формой после переноса.
+    [prevBtn, nextBtn, submitBtn].forEach(function (button) {
+        button.setAttribute("form", "orderCreateForm");
+    });
+
+    let mobileCartStep = 1;
+
+
+    function updateMobileCartHeight() {
+
+        if (!orderCartSummary.classList.contains("mobile-cart-docked")) {
+            orderCreateLayout.style.removeProperty("--mobile-cart-height");
+            return;
+        }
+
+        const height = Math.ceil(
+            orderCartSummary.getBoundingClientRect().height
+        );
+
+        orderCreateLayout.style.setProperty(
+            "--mobile-cart-height",
+            height + "px"
+        );
+    }
+
+
+    function setMobileCartExpanded(expanded) {
+
+        orderCartSummary.classList.toggle(
+            "mobile-cart-expanded",
+            expanded
+        );
+
+        mobileCartToggle.setAttribute(
+            "aria-expanded",
+            String(expanded)
+        );
+
+        mobileCartToggle.setAttribute(
+            "aria-label",
+            expanded
+                ? "Свернуть корзину"
+                : "Развернуть корзину"
+        );
+    }
+
+
+    function toggleMobileCart() {
+
+        if (!orderCartSummary.classList.contains("mobile-cart-docked")) {
+            return;
+        }
+
+        setMobileCartExpanded(
+            !orderCartSummary.classList.contains("mobile-cart-expanded")
+        );
+
+        updateMobileCartHeight();
+    }
+
+
+    function syncMobileCart(step) {
+
+        const shouldDock =
+            mobileCartMedia.matches
+            && step >= 2
+            && step <= 4;
+
+        const wasDocked =
+            orderCartSummary.classList.contains("mobile-cart-docked");
+
+        const stepChanged =
+            mobileCartStep !== step;
+
+        mobileCartStep = step;
+
+        if (shouldDock) {
+
+            orderCreateLayout.classList.add("mobile-cart-mode");
+            orderCartSummary.classList.add("mobile-cart-docked");
+
+            if (!wasDocked) {
+                orderCartSummary.appendChild(orderCreateActions);
+            }
+
+            if (!wasDocked || stepChanged) {
+                setMobileCartExpanded(false);
+            }
+
+        } else {
+
+            if (wasDocked) {
+                orderActionsHome.after(orderCreateActions);
+            }
+
+            orderCreateLayout.classList.remove("mobile-cart-mode");
+            orderCartSummary.classList.remove("mobile-cart-docked");
+
+            setMobileCartExpanded(false);
+        }
+
+        updateMobileCartHeight();
+    }
+
+
+    mobileCartToggle.addEventListener(
+        "click",
+        toggleMobileCart
+    );
+
+    orderCartSummary.querySelector(".cart-header")
+        .addEventListener("click", toggleMobileCart);
+
+    orderCartSummary.querySelector(".cart-footer")
+        .addEventListener("click", toggleMobileCart);
+
+
+    mobileCartMedia.addEventListener("change", function () {
+        syncMobileCart(mobileCartStep);
+    });
+
+
+    const mobileCartObserver =
+        new ResizeObserver(updateMobileCartHeight);
+
+    mobileCartObserver.observe(orderCartSummary);
 
     const deliveryAddressField =
         document.getElementById(
@@ -6953,6 +7106,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         updateNextStepState();
+
+        syncMobileCart(step);
     }    
 
     if (
