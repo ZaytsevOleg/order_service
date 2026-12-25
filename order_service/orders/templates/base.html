@@ -1255,6 +1255,129 @@
                 font-size: 22px;
             }
         }
+
+        /* =========================================================
+        RC5 — Mobile orders list
+        ========================================================= */
+
+        @media (max-width: 600px) {
+
+            .orders-page {
+                width: 100%;
+                max-width: 100%;
+                margin: 20px auto;
+                padding: 0 12px;
+                box-sizing: border-box;
+            }
+
+            .orders-page .breadcrumbs {
+                display: none;
+            }
+
+            .orders-topbar {
+                gap: 10px;
+                margin-bottom: 20px;
+            }
+
+            .orders-page .search-box {
+                min-width: 0;
+                padding: 12px 14px;
+                border-radius: 14px;
+            }
+
+            .orders-page .search-box input {
+                min-width: 0;
+                font-size: 14px;
+            }
+
+            .orders-page .create-order-btn {
+                display: block;
+                box-sizing: border-box;
+                width: 100%;
+                padding: 13px 16px;
+                border-radius: 14px;
+                text-align: center;
+            }
+
+            .orders-header {
+                margin-bottom: 16px;
+            }
+
+            .orders-header h1 {
+                font-size: 24px;
+                line-height: 1.25;
+                margin-bottom: 12px;
+            }
+
+            .orders-grid {
+                gap: 12px;
+            }
+
+            .order-card {
+                min-width: 0;
+                padding: 12px;
+                border-radius: 14px;
+            }
+
+            .order-card-head,
+            .order-card-body {
+                grid-template-columns:
+                    minmax(0, 1fr)
+                    minmax(0, 1.4fr)
+                    minmax(0, 1.2fr);
+
+                gap: 8px;
+            }
+
+            .order-card-head {
+                padding-bottom: 8px;
+                margin-bottom: 8px;
+                font-size: 12px;
+                line-height: 1.3;
+            }
+
+            .order-card-body {
+                font-size: 13px;
+                line-height: 1.4;
+            }
+
+            .order-card-head > div,
+            .order-card-body > div {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            .order-card .order-number {
+                font-size: 13px;
+                font-weight: 600;
+            }
+
+            .order-card .total-amount {
+                color: var(--brand-primary);
+                font-size: 14px;
+                font-weight: 600;
+                text-align: right;
+            }
+
+            .order-card-head > div:nth-child(3) {
+                text-align: right;
+            }
+
+            .order-card .order-status-block {
+                margin-top: 4px;
+                padding-top: 10px;
+            }
+
+            .order-card .order-status-title {
+                font-size: 13px;
+                margin-bottom: 8px;
+            }
+
+            .orders-page .empty-orders {
+                padding: 32px 16px;
+                font-size: 16px;
+            }
+        }
     </style>
 
     {% block extra_css %}{% endblock %}

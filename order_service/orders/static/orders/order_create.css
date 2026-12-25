@@ -2167,3 +2167,31 @@ body.promo-modal-open {
         gap: 8px;
     }
 }
+
+/* =========================================================
+   RC5 — Mobile customer details step
+   ========================================================= */
+
+@media (max-width: 600px) {
+
+    /* Hide an empty cart on the first step only */
+
+    .order-create-layout:has(.order-step.active[data-step="1"])
+    .order-cart-summary:has(.cart-empty) {
+        display: none;
+    }
+
+    /* Full-width Next button on the first step */
+
+    #orderCreateForm:has(.order-step.active[data-step="1"])
+    .order-create-actions {
+        justify-content: stretch;
+    }
+
+    #orderCreateForm:has(.order-step.active[data-step="1"])
+    #nextStep {
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 48px;
+    }
+}
