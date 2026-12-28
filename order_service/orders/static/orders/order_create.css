@@ -3274,3 +3274,59 @@ body.promo-modal-open {
         min-height: 48px;
     }
 }
+
+/* =========================================================
+   RC5 — Shipping validation feedback
+   ========================================================= */
+
+#nextStep:disabled,
+#nextStep:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.shipping-validation-hint {
+    color: #a52a2a;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.shipping-validation-hint[hidden],
+.shipping-validation-message[hidden] {
+    display: none;
+}
+
+.order-step[data-step="4"]
+.form-field:has(.shipping-validation-hint:not([hidden]))
+:is(select, input:not([type="hidden"])) {
+    border-color: #a52a2a;
+}
+
+.order-step[data-step="4"]
+.shipping-type-option:has(input:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.order-create-actions:has(.shipping-validation-message:not([hidden])) {
+    flex-wrap: wrap;
+}
+
+.shipping-validation-message {
+    box-sizing: border-box;
+    flex-basis: 100%;
+    grid-column: 1 / -1;
+    order: 3;
+    margin: 0;
+
+    padding: 8px 10px;
+    border-radius: 8px;
+
+    background: var(--brand-control-bg, #f4f4f4);
+    color: #a52a2a;
+
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}

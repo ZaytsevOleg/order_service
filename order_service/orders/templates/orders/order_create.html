@@ -317,9 +317,8 @@
 
                             <div
                                 id="deliveryAddressHint"
-                                class="field-hint"
+                                class="field-hint shipping-validation-hint"
                                 hidden>
-                                Для доставки необходимо выбрать адрес.
                             </div>
                         </div>
 
@@ -331,6 +330,12 @@
                             </label>
 
                             {{ form.shipping_date }}
+
+                            <div
+                                id="shippingDateHint"
+                                class="field-hint shipping-validation-hint"
+                                hidden
+                            ></div>
 
                             {% if form.shipping_date.errors %}
                                 <div class="field-errors">
@@ -509,6 +514,7 @@
                         type="button"
                         class="primary-btn"
                         id="nextStep"
+                        aria-describedby="shippingValidationMessage"
                     >
                         Далее
                     </button>
@@ -521,6 +527,14 @@
                         Уменьшите количество товаров,
                         для которых недостаточно остатка.
                     </div>
+
+                    <div
+                        id="shippingValidationMessage"
+                        class="shipping-validation-message"
+                        role="status"
+                        aria-live="polite"
+                        hidden
+                    ></div>
 
                     <button
                         type="button"
@@ -793,6 +807,9 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
     let currentShippingOptions = null;
+    let shippingOptionsLoading = false;
+    let shippingOptionsRequestId = 0;
+    let deliveryAddressesState = "idle";
     let draftItemsSaveRequestedAgain = false;
 
     let selectedBrandName = "";
@@ -1447,6 +1464,9 @@ document.addEventListener("DOMContentLoaded", function () {
             '<option value="">---------</option>';
 
         selectedBrandName = "";
+        deliveryAddressesState = customerId ? "loading" : "idle";
+
+        updateNextStepState();
 
         if (!customerId) {
             updateNextStepState();
@@ -1559,8 +1579,15 @@ document.addEventListener("DOMContentLoaded", function () {
                     previousAddressId;
             }
 
+            deliveryAddressesState = "ready";
             updateBrandFromContract();
-            updateNextStepState();
+
+            if (currentStep === 4 && currentShippingOptions
+                && !isRestoringDraft) {
+                renderShippingOptions();
+            } else {
+                updateNextStepState();
+            }
 
         } catch (error) {
 
@@ -1568,9 +1595,24 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Ошибка загрузки данных клиента:",
                 error
             );
+            deliveryAddressesState = "error";
 
-            updateNextStepState();
+            if (currentStep === 4 && currentShippingOptions
+                && !isRestoringDraft) {
+                renderShippingOptions();
+            } else {
+                updateNextStepState();
+            }
         }
+    }
+
+    function hasDeliveryAddresses() {
+        return Boolean(
+            addressSelect
+            && Array.from(addressSelect.options).some(
+                option => option.value && !option.disabled
+            )
+        );
     }
 
     async function loadShippingOptions() {
@@ -1588,14 +1630,20 @@ document.addEventListener("DOMContentLoaded", function () {
         const contractId =
             contractSelect.value;
 
+        const requestId = ++shippingOptionsRequestId;
+
         if (
             !customerId
             || !contractId
         ) {
+            shippingOptionsLoading = false;
             currentShippingOptions = null;
             renderShippingOptions();
             return;
         }
+
+        shippingOptionsLoading = true;
+        updateNextStepState();
 
         const params =
             new URLSearchParams();
@@ -1632,19 +1680,27 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
             }
 
+            if (requestId !== shippingOptionsRequestId) {
+                return;
+            }
+
+            shippingOptionsLoading = false;
             currentShippingOptions = data;
 
             renderShippingOptions();
 
         } catch (error) {
 
+            if (requestId !== shippingOptionsRequestId) {
+                return;
+            }
+
             console.error(
                 "Ошибка загрузки условий отгрузки:",
                 error
             );
-
+            shippingOptionsLoading = false;
             currentShippingOptions = null;
-
             renderShippingOptions();
         }
     }    
@@ -1744,6 +1800,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 shippingDeliveryMessage.textContent = "";
             }
 
+            updateNextStepState();
             return;
         }
 
@@ -1798,7 +1855,32 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (shippingDeliveryMessage) {
 
-            if (data.delivery_available) {
+            if (
+                deliveryAddressesState === "ready"
+                && !hasDeliveryAddresses()
+            ) {
+
+                shippingDeliveryMessage.className =
+                    "shipping-delivery-message shipping-delivery-unavailable";
+
+                shippingDeliveryMessage.textContent =
+                    "Для выбранного юридического лица не указан адрес доставки. "
+                    + "Обратитесь к вашему менеджеру для добавления адреса"
+                    + (data.pickup_available ? " или выберите самовывоз." : ".");
+
+            } else if (
+                deliveryAddressesState === "error"
+                && data.delivery_available
+            ) {
+
+                shippingDeliveryMessage.className =
+                    "shipping-delivery-message shipping-delivery-unavailable";
+
+                shippingDeliveryMessage.textContent =
+                    "Не удалось загрузить адреса доставки. "
+                    + "Обновите страницу и повторите попытку.";
+
+            } else if (data.delivery_available) {
 
                 shippingDeliveryMessage.className =
                     "shipping-delivery-message shipping-delivery-available";
@@ -1877,7 +1959,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             deliveryRadio.disabled =
                 !currentShippingOptions
-                    .delivery_available;
+                    .delivery_available
+                || (
+                    deliveryAddressesState === "ready"
+                    && !hasDeliveryAddresses()
+                );
         }
 
 
@@ -1891,19 +1977,10 @@ document.addEventListener("DOMContentLoaded", function () {
             deliveryRadio
             && deliveryRadio.checked
             && deliveryRadio.disabled
+            && pickupRadio
+            && !pickupRadio.disabled
         ) {
-
-            if (
-                pickupRadio
-                && !pickupRadio.disabled
-            ) {
-                pickupRadio.checked = true;
-            }
-
-            if (shippingTypeSelect) {
-                shippingTypeSelect.value =
-                    "pickup";
-            }
+            pickupRadio.checked = true;
         }
 
 
@@ -4272,54 +4349,6 @@ document.addEventListener("DOMContentLoaded", function () {
     } 
 
 
-    function isShippingStepValid() {
-
-        if (
-            !shippingTypeSelect
-            || !shippingDateInput
-        ) {
-            return false;
-        }
-
-        const shippingType =
-            shippingTypeSelect.value;
-
-        if (
-            shippingType !== "pickup"
-            && shippingType !== "delivery"
-        ) {
-            return false;
-        }
-
-        if (
-            shippingType === "delivery"
-            && (
-                !currentShippingOptions
-                || !currentShippingOptions
-                    .delivery_available
-            )
-        ) {
-            return false;
-        }
-
-        if (
-            shippingType === "delivery"
-            && (
-                !addressSelect
-                || !addressSelect.value
-            )
-        ) {
-            return false;
-        }
-
-        if (!shippingDateInput.value) {
-            return false;
-        }
-
-        return true;
-    }
-
-
     function updateNextStepState() {
 
         if (!nextBtn) {
@@ -4327,6 +4356,13 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         updateMobileDeliveryAddress();
+
+        const shippingValidation =
+            currentStep === 4
+                ? getShippingStepValidation()
+                : null;
+
+        updateShippingValidationMessages(shippingValidation);
 
         const hasShortage =
             hasStockShortages();
@@ -4365,7 +4401,7 @@ document.addEventListener("DOMContentLoaded", function () {
         } else if (currentStep === 4) {
 
             nextBtn.disabled =
-                !isShippingStepValid();
+                Boolean(shippingValidation.reason);
 
         } else {
 
@@ -6431,25 +6467,6 @@ document.addEventListener("DOMContentLoaded", function () {
         );
     }
 
-    if (addressSelect) {
-
-        addressSelect.addEventListener(
-            "change",
-            function () {
-
-                if (deliveryAddressHint) {
-                    deliveryAddressHint.hidden =
-                        Boolean(
-                            addressSelect.value
-                        );
-                }
-
-                updateNextStepState();
-                updateConfirmation();
-            }
-        );
-    }
-
     if (shippingDateInput) {
 
         const today =
@@ -6473,57 +6490,117 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    function isShippingStepValid() {
+    function getShippingStepValidation() {
 
-        if (
-            !shippingTypeSelect
-            || !shippingDateInput
-            || !paymentMethodSelect
+        const shippingType = shippingTypeSelect?.value || "";
+        const isDelivery = shippingType === "delivery";
+        const dateValue = shippingDateInput?.value || "";
+
+        let addressError = "";
+        let dateError = "";
+
+        if (isDelivery) {
+
+            if (deliveryAddressesState === "loading") {
+                addressError = "Загружаются адреса доставки.";
+            } else if (deliveryAddressesState === "error") {
+                addressError = "Не удалось загрузить адреса. Обновите страницу.";
+            } else if (
+                deliveryAddressesState === "ready"
+                && !hasDeliveryAddresses()
+            ) {
+                addressError = "Нет доступных адресов доставки. Обратитесь к менеджеру.";
+            } else if (
+                !addressSelect?.value
+                || !addressSelect.selectedOptions[0]
+                || addressSelect.selectedOptions[0].disabled
+            ) {
+                addressError = "Выберите адрес доставки.";
+            }
+        }
+
+        if (!dateValue) {
+
+            dateError = "Укажите дату отгрузки.";
+
+        } else if (currentShippingOptions && !shippingOptionsLoading) {
+
+            const date = new Date(dateValue + "T00:00:00");
+            const minDate = isDelivery
+                ? currentShippingOptions.delivery_min_date
+                : currentShippingOptions.pickup_min_date;
+            const maxDate = currentShippingOptions.booking_max_date;
+
+            if (
+                !/^\d{4}-\d{2}-\d{2}$/.test(dateValue)
+                || Number.isNaN(date.getTime())
+                || (
+                    shippingDatePicker
+                    && shippingDatePicker.formatDate(date, "Y-m-d") !== dateValue
+                )
+                || (minDate && dateValue < minDate)
+                || (maxDate && dateValue > maxDate)
+                || !isShippingDateAllowed(date)
+            ) {
+                dateError = "Выберите допустимую дату отгрузки.";
+            }
+        }
+
+        let reason = "";
+
+        if (shippingOptionsLoading) {
+            reason = "Загружаются условия отгрузки.";
+        } else if (!currentShippingOptions) {
+            reason = "Не удалось загрузить условия отгрузки. Обновите страницу.";
+        } else if (shippingType !== "pickup" && !isDelivery) {
+            reason = "Выберите способ отгрузки.";
+        } else if (isDelivery && addressError) {
+            reason = addressError;
+        } else if (
+            isDelivery && !currentShippingOptions.delivery_available
         ) {
-            return false;
-        }
-
-        const shippingType =
-            shippingTypeSelect.value;
-
-        if (
-            shippingType !== "pickup"
-            && shippingType !== "delivery"
+            reason = "Доставка недоступна для данного заказа.";
+        } else if (
+            shippingType === "pickup" && !currentShippingOptions.pickup_available
         ) {
-            return false;
+            reason = "Самовывоз недоступен. Выберите доступный способ отгрузки.";
+        } else if (!paymentMethodSelect?.value) {
+            reason = "Укажите форму оплаты на первом шаге.";
+        } else if (dateError) {
+            reason = dateError;
         }
 
-        // На случай изменения корзины после расчёта
-        if (
-            shippingType === "delivery"
-            && (
-                !currentShippingOptions
-                || !currentShippingOptions
-                    .delivery_available
-            )
-        ) {
-            return false;
+        return { reason, addressError, dateError };
+    }
+
+    function updateShippingValidationMessages(validation) {
+
+        function setHint(element, message) {
+            if (!element) {
+                return;
+            }
+
+            if (element.textContent !== message) {
+                element.textContent = message;
+            }
+
+            element.hidden = !message;
         }
 
-        if (
-            shippingType === "delivery"
-            && (
-                !addressSelect
-                || !addressSelect.value
-            )
-        ) {
-            return false;
-        }
+        setHint(
+            deliveryAddressHint,
+            validation?.addressError || ""
+        );
 
-        if (!shippingDateInput.value) {
-            return false;
-        }
+        setHint(
+            document.getElementById("shippingDateHint"),
+            validation?.dateError || ""
+        );
 
-        if (!paymentMethodSelect.value) {
-            return false;
-        }
-
-        return true;
+        setHint(
+            document.getElementById("shippingValidationMessage"),
+            validation?.reason || ""
+        );
     }
 
     function updateBrandFromContract() {
@@ -6591,8 +6668,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (currentStep === 4) {
 
-                nextBtn.disabled = true;
+                if (getShippingStepValidation().reason) {
+                    updateNextStepState();
+                    return;
+                }
 
+                nextBtn.disabled = true;
                 try {
 
                     await saveDraftShipping();
