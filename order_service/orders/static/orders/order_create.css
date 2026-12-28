@@ -3101,7 +3101,7 @@ body.promo-modal-open {
 
     .confirm-products-table tbody tr td:nth-child(3) {
         grid-column: 1;
-        text-align: left;
+        text-align: left !important;
     }
 
     .confirm-products-table tbody tr td:nth-child(4) {
